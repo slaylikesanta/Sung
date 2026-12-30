@@ -459,6 +459,7 @@ class Browse:
                 "about": page.get("description") or "",
                 "audience": f"{listeners} monthly audience" if listeners else "",
                 "plays": plays(section("songs").get("results")),
+                "songs": playlist_id(more) if more else None,
                 "videos": tracks(section("videos").get("results")),
             },
         }

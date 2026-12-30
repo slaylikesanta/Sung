@@ -172,6 +172,8 @@ fn an_artist_has_songs_with_lengths_and_shelves() {
     assert!(artist.popular.len() == 2 && artist.popular.iter().all(|song| song.duration.is_some()));
     let titles: Vec<_> = artist.shelves.iter().map(|shelf| &*shelf.title).collect();
     assert_eq!(titles, ["Albums", "Similar artists"]);
+    let all = artist.extra.songs.as_ref().map(|id| (id.kind, &*id.id));
+    assert_eq!(all, Some((CollectionKind::OnlinePlaylist, "OLAKall")));
 }
 
 #[test]

@@ -280,6 +280,7 @@ pub(crate) struct Extra {
     about: Arc<str>,
     audience: Arc<str>,
     plays: HashMap<Arc<str>, Arc<str>>,
+    songs: Option<Arc<str>>,
     videos: Vec<Track>,
     versions: Vec<Collection>,
 }
@@ -291,6 +292,10 @@ impl From<Extra> for Arc<model::Extra> {
             about: crate::extra::about(&from.about),
             audience: from.audience,
             plays: Arc::new(plays.map(|(id, count)| (TrackId(id), count)).collect()),
+            songs: from.songs.map(|id| CollectionId {
+                kind: CollectionKind::OnlinePlaylist,
+                id,
+            }),
             videos: songs(from.videos).into(),
             versions: all(from.versions).into(),
         })

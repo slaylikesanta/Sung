@@ -339,6 +339,7 @@ pub(crate) fn artist_extra() -> Arc<Extra> {
             .into(),
         audience: "214M monthly audience".into(),
         plays: played(5),
+        songs: Some(collection(CollectionKind::OnlinePlaylist, 9).id),
         videos,
         versions: Arc::default(),
     })

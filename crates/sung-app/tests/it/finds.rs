@@ -220,3 +220,15 @@ fn how_often_a_song_was_played_is_shown_when_that_is_wished() {
         );
     }
 }
+
+/// The page of an artist has the first of the songs people play, and an arrow to all of them.
+#[test]
+fn an_arrow_leads_to_all_the_songs_people_play() {
+    let mut rig = Rig::named("artist", WIDE);
+    assert!(told(&mut rig, "Show all of Popular"));
+    rig.asked();
+    rig.click("popular all");
+    let all = sung_testkit::collection(sung_model::CollectionKind::OnlinePlaylist, 9).id;
+    let asked = opened(&rig);
+    assert!(asked.contains(&PageRequest::Collection(all)), "{asked:?}");
+}

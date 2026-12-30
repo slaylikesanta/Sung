@@ -417,6 +417,14 @@ pub(crate) fn artist(id: &str, answer: &Value) -> Result<(Artist, Option<Arc<str
             items: shelf.items,
         })
     });
+    let mut extra = crate::extra::of_artist(head, sections);
+    let all: Option<&str> = longer.as_deref();
+    extra.songs = all
+        .and_then(|all| all.strip_prefix("VL"))
+        .map(|all| CollectionId {
+            kind: CollectionKind::OnlinePlaylist,
+            id: all.into(),
+        });
     let artist = Artist {
         summary: Collection {
             id: CollectionId {
@@ -429,7 +437,7 @@ pub(crate) fn artist(id: &str, answer: &Value) -> Result<(Artist, Option<Arc<str
         },
         popular: popular.into(),
         shelves: shelves.collect(),
-        extra: Arc::new(crate::extra::of_artist(head, sections)),
+        extra: Arc::new(extra),
     };
     Ok((artist, longer))
 }

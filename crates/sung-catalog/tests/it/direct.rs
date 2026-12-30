@@ -217,6 +217,9 @@ fn an_artist_is_there_before_the_long_list_of_songs() {
         let mut of_groups = part.what.shelves.to_vec();
         of_groups.retain(|shelf| !shelf.title.contains("list") && &*shelf.title != "Featured on");
         assert_eq!(json!(shelves(&of_groups)), wanted["shelves"]);
+        let all = part.what.extra.songs.as_ref().unwrap();
+        assert_eq!(all.kind, CollectionKind::OnlinePlaylist);
+        assert!(all.id.starts_with("OLAK5uy_"), "{all:?}");
     }
     // The songs that were there first stay where they are, and now have their lengths.
     let ids = |part: &Part<sung_model::Artist>| -> Vec<_> {

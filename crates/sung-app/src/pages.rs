@@ -26,7 +26,7 @@ use crate::moving::Panes;
 use crate::nav::{Destination, Page};
 use crate::parts::{
     COVER_OF, beside_cover, cover, failed, flies, grid, mark, menu_of, page, page_on, page_scroll,
-    photo_shade, shade_of, shelf, shelf_height, state_of, tile, tile_cover, waiting,
+    photo_shade, shade_of, shelf, shelf_head, shelf_height, state_of, tile, tile_cover, waiting,
 };
 use crate::search::put;
 use crate::sinking::{fades, sinks};
@@ -1328,7 +1328,6 @@ fn artist(
     width: f32,
     waiting: Option<El>,
 ) -> El {
-    let t = &app.theme();
     let layout = app.layout.get();
     let margin = layout.class.margin();
     let high = photo_height(app);
@@ -1339,15 +1338,14 @@ fn artist(
         const MOST: usize = 5;
         let first = person.popular.iter().take(MOST).enumerate();
         let cells = columns::cells(app, &list, look);
+        let all = person.extra.songs.clone().map(Page::Collection);
         col()
             .key("popular")
             .w_full()
             .child(sinks(
                 app,
                 "popular head",
-                heading("Popular", type_scale::TITLE_LARGE, 2, t)
-                    .px(margin)
-                    .py(space::S),
+                shelf_head(app, "popular", "Popular", all),
             ))
             .child(
                 col()

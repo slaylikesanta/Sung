@@ -840,37 +840,40 @@ pub(crate) fn shelf_height(app: &App) -> f32 {
     space::L + metrics::TARGET + shelf_size(app) + metrics::CAPTION + space::S
 }
 
-/// A heading, and covers in one row that runs off the pane's edge. `from` is the page it stands
-/// on, for the page that shows all of it.
-pub(crate) fn shelf(app: &App, scope: &str, shelf: &Shelf, from: &PageRequest) -> El {
+/// The heading of a part of a page, with an arrow to the page that shows all of it.
+pub(crate) fn shelf_head(app: &App, scope: &str, title: &str, all: Option<Page>) -> El {
     let t = &app.theme();
     let margin = app.layout.get().class.margin();
-    let size = shelf_size(app);
-    let page = Page::Shelf {
-        from: from.clone(),
-        title: Arc::clone(&shelf.title),
-    };
-    let head = row()
+    let arrow = all.map(|page| {
+        let label = format!("Show all of {title}");
+        IconButton::new(t, format!("{scope} all"), &CHEVRON, label)
+            .build()
+            .on_press(move |app: &mut App, tx: &mut Tx| app.open(page.clone(), tx))
+    });
+    row()
         .w_full()
         .h(metrics::TARGET)
         .pl(margin)
         .pr(margin - space::M)
         .center_y()
         .child(
-            heading(&*shelf.title, type_scale::TITLE_LARGE, 2, t)
+            heading(title, type_scale::TITLE_LARGE, 2, t)
                 .grow(1.0)
                 .min_w(0.0),
         )
-        .child(
-            IconButton::new(
-                t,
-                format!("{scope} all"),
-                &CHEVRON,
-                format!("Show all of {}", shelf.title),
-            )
-            .build()
-            .on_press(move |app: &mut App, tx: &mut Tx| app.open(page.clone(), tx)),
-        );
+        .children(arrow)
+}
+
+/// A heading, and covers in one row that runs off the pane's edge. `from` is the page it stands
+/// on, for the page that shows all of it.
+pub(crate) fn shelf(app: &App, scope: &str, shelf: &Shelf, from: &PageRequest) -> El {
+    let margin = app.layout.get().class.margin();
+    let size = shelf_size(app);
+    let page = Page::Shelf {
+        from: from.clone(),
+        title: Arc::clone(&shelf.title),
+    };
+    let head = shelf_head(app, scope, &shelf.title, Some(page));
     let of = scope.to_owned();
     let (items, keys) = (Arc::clone(&shelf.items), keys_of(scope, &shelf.items));
     let version = mark(shelf.items.iter().map(|group| &group.id));

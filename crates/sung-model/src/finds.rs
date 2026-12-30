@@ -218,6 +218,8 @@ pub struct Extra {
     pub audience: Arc<str>,
     /// How often each song was played, as the source writes it: "2.4B plays".
     pub plays: Arc<HashMap<TrackId, Arc<str>>>,
+    /// The list with all their songs that people play, of which their page has the first.
+    pub songs: Option<CollectionId>,
     /// Their videos.
     pub videos: Arc<[Arc<Track>]>,
     /// Other versions of the album.
