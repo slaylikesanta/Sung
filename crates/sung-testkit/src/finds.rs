@@ -344,16 +344,19 @@ pub(crate) fn artist_extra() -> Arc<Extra> {
         songs: Some(collection(CollectionKind::OnlinePlaylist, 9).id),
         videos,
         versions: Arc::default(),
+        releases: Arc::default(),
     })
 }
 
 /// The same of an album.
 pub(crate) fn album_extra(songs: usize) -> Arc<Extra> {
     let versions = [6, 7].map(|n| collection(CollectionKind::Album, n));
+    let releases = [8, 9, 10].map(|n| collection(CollectionKind::Album, n));
     Arc::new(Extra {
         about: "Made in a boathouse over one winter, with the doors shut and a kettle on.".into(),
         plays: played(songs),
         versions: versions.into(),
+        releases: releases.into(),
         ..Extra::default()
     })
 }

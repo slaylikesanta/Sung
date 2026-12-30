@@ -227,6 +227,8 @@ pub struct Extra {
     pub videos: Arc<[Arc<Track>]>,
     /// Other versions of the album.
     pub versions: Arc<[Collection]>,
+    /// Newer albums and singles, mostly of others, for whoever likes this album.
+    pub releases: Arc<[Collection]>,
 }
 
 /// What a person chose about the pages here.

@@ -7,7 +7,7 @@ use sung_catalog::{Error, Want};
 use sung_model::{CollectionKind, More, SearchFilter, View};
 
 use crate::site::{Reply, Site, real};
-use crate::{modules, open, open_at, wait};
+use crate::{all, modules, open, open_at, wait};
 
 #[test]
 fn a_search_brings_a_bit_of_everything() {
@@ -82,7 +82,7 @@ fn home_shows_groups_only() {
 fn songs_of_an_album_carry_its_picture_and_id() {
     let dir = tempfile::tempdir().unwrap();
     let catalog = open(dir.path(), modules());
-    let album = wait(|done| catalog.album("MPREb_blue", done)).unwrap();
+    let album = wait(|done| catalog.album("MPREb_blue", done)).unwrap().what;
     assert_eq!(album.year.as_deref(), Some("1959"));
     let song = album.tracks.first().unwrap();
     assert_eq!(song.art, album.summary.art);
@@ -390,6 +390,39 @@ fn what_is_recommended_is_for_who_is_signed_in() {
     assert_eq!((home(), radio()), (anybody.clone(), songs.clone()));
     catalog.use_cookies(None);
     assert_eq!((home(), radio()), (anybody, songs));
+}
+
+/// The new releases under an album are chosen for who is signed in. Its songs do not wait for them,
+/// and there are those for anybody if there are none for this person.
+#[test]
+fn what_is_new_under_an_album_is_for_who_is_signed_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::new(|_| Reply::Json(real("album")));
+    let catalog = open_at(&site, dir.path(), Some(modules()));
+    let file = dir.path().join("cookies.txt");
+    let releases = |album: &str| {
+        let parts = all(|each| catalog.album(album, each));
+        let last = parts.last().unwrap();
+        for part in &parts {
+            assert_eq!(part.what.tracks, last.what.tracks);
+            assert!(part.is_last || part.what.extra.releases.is_empty());
+        }
+        let releases = last.what.extra.releases.iter();
+        releases
+            .map(|one| one.title.to_string())
+            .collect::<Vec<_>>()
+    };
+    let anybody = releases("MPREb_blue");
+    assert_eq!(anybody.len(), 4);
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    std::fs::write(&file, line).unwrap();
+    catalog.use_cookies(Some((file, SystemTime::now())));
+    assert_eq!(releases("MPREb_blue"), ["New for you"]);
+    assert_eq!(
+        releases("MPREb_none"),
+        anybody,
+        "the helper has no such album"
+    );
 }
 
 /// Whoever has a home directory with such a name does not get in, but has music.

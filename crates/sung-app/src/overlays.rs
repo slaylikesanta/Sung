@@ -508,7 +508,9 @@ pub(crate) fn group(app: &App, id: &CollectionId) -> Collection {
                 .find(|group| group.id == *id)
                 .cloned(),
             PageBody::Album(album) => {
-                let mut all = std::iter::once(&album.summary).chain(&*album.extra.versions);
+                let extra = &album.extra;
+                let all = std::iter::once(&album.summary).chain(&*extra.versions);
+                let mut all = all.chain(&*extra.releases);
                 all.find(|group| group.id == *id).cloned()
             }
             PageBody::Playlist(list) => (list.summary.id == *id).then(|| list.summary.clone()),

@@ -19,6 +19,11 @@ enum Held {
     Helper { _ticket: helper::Ticket },
     /// The site was asked, and perhaps the helper after it.
     Site(Arc<Slot>),
+    /// Two questions belong together.
+    Both {
+        _one: Box<Ticket>,
+        _other: helper::Ticket,
+    },
 }
 
 /// A question to the site, for those that answer it.
@@ -37,6 +42,16 @@ impl Slot {
         if !self.cancel.is_cancelled() {
             *helper = Some(ask());
         }
+    }
+}
+
+impl Ticket {
+    /// One for two questions, which are withdrawn together.
+    pub(crate) fn and(self, other: helper::Ticket) -> Self {
+        Self(Held::Both {
+            _one: Box::new(self),
+            _other: other,
+        })
     }
 }
 

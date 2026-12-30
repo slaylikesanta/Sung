@@ -1115,7 +1115,7 @@ impl Core {
         let Some(answer) = self.found(number, answer) else {
             return;
         };
-        let is_part = answer.as_ref().is_ok_and(|found| !found.is_last);
+        let is_part = answer.as_ref().is_ok_and(|found| !found.has_songs());
         if is_part && matches!(&self.pending, Some(pending) if pending.number == number) {
             // What is played is all of it.
             return;

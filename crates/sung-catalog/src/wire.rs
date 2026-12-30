@@ -217,6 +217,16 @@ impl From<Album> for model::Album {
     }
 }
 
+/// What is new for whoever likes an album.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Releases(Vec<Collection>);
+
+impl From<Releases> for Arc<[model::Collection]> {
+    fn from(from: Releases) -> Self {
+        all::<_, model::Collection>(from.0).into()
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub(crate) struct Playlist {
     summary: Collection,
@@ -289,6 +299,7 @@ pub(crate) struct Extra {
     songs: Option<Arc<str>>,
     videos: Vec<Track>,
     versions: Vec<Collection>,
+    releases: Vec<Collection>,
 }
 
 impl From<Extra> for Arc<model::Extra> {
@@ -304,6 +315,7 @@ impl From<Extra> for Arc<model::Extra> {
             }),
             videos: songs(from.videos).into(),
             versions: all(from.versions).into(),
+            releases: all(from.releases).into(),
         })
     }
 }

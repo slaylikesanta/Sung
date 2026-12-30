@@ -884,9 +884,7 @@ fn whole_shelf(app: &App, from: &PageRequest, title: &str, width: f32) -> El {
         Some(Loadable::Ready(body)) => {
             let items = match body {
                 PageBody::Artist(artist) => shelf_of(&artist.shelves),
-                PageBody::Album(album) => {
-                    (*title == *about::VERSIONS).then(|| Arc::clone(&album.extra.versions))
-                }
+                PageBody::Album(album) => shelf_of(&about::shelves(&album.extra)),
                 PageBody::Search(found) => match from {
                     PageRequest::Search {
                         filter: SearchFilter::Artists,

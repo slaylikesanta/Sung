@@ -104,7 +104,7 @@ fn an_album_has_its_recordings_and_not_their_videos() {
     for (has_list, second) in [(true, "g8XiNKsKyVk"), (false, "jJ7zLukZhdg")] {
         let (site, dir) = (page(has_list), tempfile::tempdir().unwrap());
         let catalog = open_at(&site, dir.path(), None);
-        let album = wait(|done| catalog.album("MPREb_it", done)).unwrap();
+        let album = wait(|done| catalog.album("MPREb_it", done)).unwrap().what;
         let song = &album.tracks[1];
         assert_eq!((&*song.id.0, &*song.remote), (second, second));
         assert_eq!(&*song.title, "The Working Hour");
@@ -155,15 +155,17 @@ fn views_are_no_plays() {
 fn an_album_has_other_versions_only_when_the_page_calls_them_so() {
     let (site, dir) = (site(), tempfile::tempdir().unwrap());
     let catalog = open_at(&site, dir.path(), None);
-    let album = wait(|done| catalog.album("MPREb_one", done)).unwrap();
+    let album = wait(|done| catalog.album("MPREb_one", done)).unwrap().what;
     assert_eq!(album.extra.versions.len(), 4);
+    assert_eq!(album.extra.releases.len(), 0);
     assert_eq!(album.extra.plays.len(), album.tracks.len());
-    let album = wait(|done| catalog.album("MPREb_two", done)).unwrap();
+    let album = wait(|done| catalog.album("MPREb_two", done)).unwrap().what;
     assert_eq!(
         album.extra.versions.len(),
         0,
-        "those are for whoever has an account"
+        "those are new and not versions of it"
     );
+    assert_eq!(album.extra.releases.len(), 4);
     assert_eq!(&*album.extra.about, "");
 }
 
@@ -181,7 +183,8 @@ fn the_helper_says_the_same() {
         extra.plays.get(&song).map(|said| &**said),
         Some("46M plays")
     );
-    let album = wait(|done| catalog.album("MPREb_blue", done)).unwrap();
+    let album = wait(|done| catalog.album("MPREb_blue", done)).unwrap().what;
     assert_eq!(&*album.extra.about, "Made in two days.");
     assert_eq!(album.extra.versions.len(), 1);
+    assert_eq!(album.extra.releases.len(), 2);
 }

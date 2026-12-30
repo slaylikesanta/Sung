@@ -217,6 +217,28 @@ fn an_album_says_under_a_title_who_plays_it_and_how_often() {
     assert!(line.ends_with(" \u{b7} 2.4B plays"), "{line}");
 }
 
+/// What is new for whoever likes an album is on a shelf under its songs, and leads there.
+#[test]
+fn new_releases_stand_under_an_album() {
+    let mut rig = Rig::named("album", TALL);
+    rig.reach("under album Releases for you all");
+    rig.wait(0.5);
+    let words = all_words(&mut rig);
+    assert!(words.contains("Other versions") && words.contains("Releases for you"));
+    rig.engine.forget();
+    let release = sung_testkit::collection(sung_model::CollectionKind::Album, 8).id;
+    rig.click(&format!(
+        "under album Releases for you Album {}",
+        release.id
+    ));
+    rig.wait(0.8);
+    let asked = opened(&rig);
+    assert!(
+        asked.contains(&PageRequest::Collection(release)),
+        "{asked:?}"
+    );
+}
+
 /// A playlist says it too where its source does, as that of all the songs of an artist.
 #[test]
 fn a_playlist_says_how_often_its_songs_were_played() {

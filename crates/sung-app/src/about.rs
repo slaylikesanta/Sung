@@ -20,26 +20,34 @@ use crate::pages::shelf_list;
 use crate::sinking::sinks;
 use crate::songs::List;
 
-/// The name of the shelf with other versions of an album.
-pub(crate) const VERSIONS: &str = "Other versions";
+/// The shelves under an album that have something on them: its other versions, and what is new for
+/// whoever likes it.
+pub(crate) fn shelves(extra: &Extra) -> Vec<Shelf> {
+    let all = [
+        ("Other versions", &extra.versions),
+        ("Releases for you", &extra.releases),
+    ];
+    let all = all.into_iter().filter(|(_, items)| !items.is_empty());
+    let all = all.map(|(title, items)| Shelf {
+        title: title.into(),
+        items: Arc::clone(items),
+    });
+    all.collect()
+}
 
 /// What stands under the songs of an album.
 pub(crate) fn under_album(app: &App, album: &Album, from: &PageRequest) -> Option<El> {
     let extra = &album.extra;
-    let versions = (!extra.versions.is_empty()).then(|| {
-        let shelf = Shelf {
-            title: VERSIONS.into(),
-            items: Arc::clone(&extra.versions),
-        };
-        shelf_list(app, "versions", &Arc::from([shelf]), from)
-    });
+    let shelves = shelves(extra);
+    let shelves =
+        (!shelves.is_empty()).then(|| shelf_list(app, "under album", &shelves.into(), from));
     let about = about(app, &album.summary, extra);
-    (versions.is_some() || about.is_some()).then(|| {
+    (shelves.is_some() || about.is_some()).then(|| {
         col()
             .w_full()
             .pt(space::L)
             .gap(space::L)
-            .children(versions)
+            .children(shelves)
             .children(about)
     })
 }

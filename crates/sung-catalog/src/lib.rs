@@ -39,7 +39,7 @@ use std::time::{Duration, SystemTime};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use sung_model::{
-    Album, Artist, CollectionId, Explore, Explored, LyricLine, Playlist, SearchFilter,
+    Album, Artist, Collection, CollectionId, Explore, Explored, LyricLine, Playlist, SearchFilter,
     SearchResults, Shelf, Track, View,
 };
 use sung_net::{Cancel, Client};
@@ -58,6 +58,8 @@ pub use ticket::Ticket;
 
 /// How long a page may take.
 const PAGE: Duration = Duration::from_secs(40);
+/// How long the new releases under an album may take, after which it has those for anybody.
+const RELEASES: Duration = Duration::from_secs(10);
 /// How long finding a sound address may take. It is several requests and a small program.
 const RESOLVE: Duration = Duration::from_secs(60);
 
@@ -406,19 +408,37 @@ impl Catalog {
         )
     }
 
-    /// An album.
+    /// An album. For who is signed in it comes in two parts. The first has all but the new
+    /// releases under it, which the site chooses for them and the helper asks for.
     pub fn album(
         &self,
         id: &str,
-        done: impl FnOnce(Result<Album, Error>) + Send + 'static,
+        each: impl FnMut(Result<Part<Album>, Error>) + Send + 'static,
     ) -> Ticket {
-        let name = id.to_owned();
-        self.ask(
+        let cookies = self.signed();
+        let is_signed = !cookies.is_null();
+        let joined = Arc::new(Mutex::new(Joined {
+            each,
+            album: None,
+            releases: (!is_signed).then(Arc::default),
+        }));
+        let (name, of) = (id.to_owned(), Arc::clone(&joined));
+        let album = self.ask(
             named("album", id),
             |answer| read(answer).map(wire::Album::into),
             move |site, cancel, give| pages::album(site, &name, cancel).map(give),
-            only(done),
-        )
+            move |album| of.lock().album(album),
+        );
+        if !is_signed {
+            return album;
+        }
+        let question = json!({"op": "releases", "name": id, "cookies": cookies});
+        album.and(self.helpers.browse.ask(question, RELEASES, move |answer| {
+            let found = answer.and_then(read::<wire::Releases>);
+            joined
+                .lock()
+                .releases(found.map_or_else(|_| Arc::default(), Into::into));
+        }))
     }
 
     /// A playlist of the catalogue: its first hundred songs, or with `after` from
@@ -701,6 +721,50 @@ fn named(op: &str, name: &str) -> Value {
 
 fn read<T: serde::de::DeserializeOwned>(answer: Value) -> Result<T, Error> {
     serde_json::from_value(answer).map_err(|error| Error::Other(error.to_string()))
+}
+
+/// An album and what is new for the person who opens it, which are asked for at the same time.
+struct Joined<F> {
+    each: F,
+    /// The album, while it waits for the releases.
+    album: Option<Album>,
+    /// What came for this person, which is empty if there is nothing for them alone.
+    releases: Option<Arc<[Collection]>>,
+}
+
+impl<F: FnMut(Result<Part<Album>, Error>)> Joined<F> {
+    fn album(&mut self, album: Result<Album, Error>) {
+        let album = match album {
+            Ok(album) => album,
+            Err(error) => return (self.each)(Err(error)),
+        };
+        if let Some(releases) = self.releases.take() {
+            return self.whole(album, releases);
+        }
+        // Those for anybody would be replaced a moment later.
+        let mut first = album.clone();
+        Arc::make_mut(&mut first.extra).releases = Arc::default();
+        self.album = Some(album);
+        (self.each)(Ok(Part {
+            what: first,
+            next: None,
+            is_last: false,
+        }));
+    }
+
+    fn releases(&mut self, releases: Arc<[Collection]>) {
+        match self.album.take() {
+            Some(album) => self.whole(album, releases),
+            None => self.releases = Some(releases),
+        }
+    }
+
+    fn whole(&mut self, mut album: Album, releases: Arc<[Collection]>) {
+        if !releases.is_empty() {
+            Arc::make_mut(&mut album.extra).releases = releases;
+        }
+        (self.each)(Ok(Part::whole(album)));
+    }
 }
 
 /// For an answer that comes in one piece.

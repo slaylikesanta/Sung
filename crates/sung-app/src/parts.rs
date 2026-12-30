@@ -397,7 +397,7 @@ fn holds(body: &PageBody, among: &impl Fn(&[Collection]) -> bool) -> bool {
                     .any(|groups| among(groups))
         }
         PageBody::Explored(page) => page.groups().any(among),
-        PageBody::Album(album) => among(&album.extra.versions),
+        PageBody::Album(album) => among(&album.extra.versions) || among(&album.extra.releases),
         PageBody::Playlist(_) => false,
     }
 }

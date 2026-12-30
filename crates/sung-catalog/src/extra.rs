@@ -39,18 +39,23 @@ pub(crate) fn of_artist(head: &Value, sections: &[Value]) -> Extra {
     }
 }
 
-/// Of an album, from its head and its rows. What follows them is only for whoever has an account
-/// but for the other versions.
+/// Of an album, from its head and its rows. Under them are its other
+/// versions, and what is new for whoever likes it. Any of these may be missing.
 pub(crate) fn of_album(answer: &Value, head: &Value, rows: &[Value]) -> Extra {
     let sections = "contents/twoColumnBrowseResultsRenderer/secondaryContents/\
                     sectionListRenderer/contents";
-    let mut shelves = list(answer, sections).iter().filter_map(carousel);
-    let versions = shelves.find(|shelf| &*shelf.title == "Other versions");
+    let shelves: Vec<_> = list(answer, sections).iter().filter_map(carousel).collect();
+    let named = |title: &str| {
+        let mut shelves = shelves.iter();
+        let found = shelves.find(|shelf| &*shelf.title == title);
+        found.map_or_else(Default::default, |shelf| Arc::clone(&shelf.items))
+    };
     let text = "description/musicDescriptionShelfRenderer/description/runs";
     Extra {
         about: about(&whole(head, text)),
         plays: Arc::new(plays(rows)),
-        versions: versions.map_or_else(Default::default, |shelf| shelf.items),
+        versions: named("Other versions"),
+        releases: named("Releases for you"),
         ..Extra::default()
     }
 }

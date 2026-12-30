@@ -9,7 +9,7 @@ use sung_model::{
 };
 use sung_store::{Dirs, SavedExplored, Store};
 
-use crate::rig::Rig;
+use crate::rig::{Rig, album};
 
 const FRONT: PageRequest = PageRequest::Explore(Explore::Front);
 
@@ -161,4 +161,37 @@ fn what_was_new_for_somebody_else_is_not_shown() {
     rig.send(Command::Open(FRONT));
     let now = rig.until(|now| now.page(&FRONT).is_some());
     assert_ne!(mood(&now).as_deref(), Some("Kept"));
+}
+
+/// What is new for a person stands under an album. Its songs are there and play before that comes.
+#[test]
+fn an_album_does_not_wait_for_what_is_new_for_somebody() {
+    let mut rig = Rig::new();
+    let hold = rig.home.join("modules/hold-releases");
+    fs::write(&hold, "").unwrap();
+    let file = rig.home.join("cookies.txt");
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    fs::write(&file, line).unwrap();
+    rig.send(Command::UseCookies(file));
+    rig.until(|now| now.sources.cookies.is_some());
+    let id = album("MPREb_x");
+    let request = PageRequest::Collection(id);
+    let releases = |now: &Snapshot| match now.page(&request) {
+        Some(Loadable::Ready(PageBody::Album(album))) => {
+            assert_eq!(album.tracks.len(), 8);
+            Some(album.extra.releases.len())
+        }
+        _ => None,
+    };
+    rig.send(Command::Open(request.clone()));
+    rig.until(|now| releases(now) == Some(0));
+    rig.send(Command::PlayCollection {
+        id: album("MPREb_y"),
+        shuffle: false,
+    });
+    let now = rig.until_playing("y-0");
+    assert_eq!(now.queue.items.len(), 8);
+    assert_eq!(releases(&now), Some(0));
+    fs::remove_file(&hold).unwrap();
+    rig.until(|now| releases(now) == Some(1));
 }

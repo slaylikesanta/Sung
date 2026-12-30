@@ -181,6 +181,8 @@ class YTMusic:
             raise KeyError("Unable to find 'contents'")
         song = {**SONG, "album": "Blue", "thumbnails": None}
         more = {"description": "Made in two days.", "other_versions": [ALBUM]}
+        theirs = [{**ALBUM, "title": "New for you"}]
+        more["related_recommendations"] = theirs if "SID=good" in self.cookie else [ALBUM, ALBUM]
         return {**ALBUM, **more, "browseId": None, "tracks": [song]}
 
     def get_playlist(self, name, limit):

@@ -157,7 +157,7 @@ impl Core {
         }
         match answer {
             // All of it follows.
-            Ok(found) if !found.is_last => {}
+            Ok(found) if !found.has_songs() => {}
             Ok(found) => {
                 let wanted = self.wanted.take()?;
                 let group = pages::songs(&found.body).filter(|_| wanted.queue && !wanted.first);

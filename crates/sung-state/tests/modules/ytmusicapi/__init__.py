@@ -85,7 +85,13 @@ class YTMusic:
         CALLS[name] = CALLS.get(name, 0) + 1
         if name == "MPREb_second" and CALLS[name] == 1:
             raise YTMusicServerError("Service unavailable")
-        return {**album(name), "tracks": [song(f"{name[6:]}-{number}") for number in range(8)]}
+        while self.is_signed and os.path.exists(
+            os.path.join(os.environ["PYTHONPATH"], "hold-releases")
+        ):
+            time.sleep(0.01)
+        new = [{**album("MPREb_new"), "title": "New for you"}] if self.is_signed else []
+        songs = [song(f"{name[6:]}-{number}") for number in range(8)]
+        return {**album(name), "tracks": songs, "related_recommendations": new}
 
     def get_playlist(self, name, limit):
         songs = [song(f"tone-l{number}") for number in range(250)][:limit]

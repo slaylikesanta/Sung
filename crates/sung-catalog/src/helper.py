@@ -396,8 +396,14 @@ class Browse:
                 "about": page.get("description") or "",
                 "plays": plays(page["tracks"]),
                 "versions": collections(page.get("other_versions")),
+                "releases": collections(page.get("related_recommendations")),
             },
         }
+
+    def releases(self, ask):
+        """What is new for this person if they like this album."""
+        page = self.signed(ask, lambda music: music.get_album(ask["name"]))
+        return collections(page.get("related_recommendations"))
 
     def put_recordings(self, page):
         """Puts the recordings of an album in the place of their music videos, which are longer."""

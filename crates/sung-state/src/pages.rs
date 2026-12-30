@@ -54,6 +54,11 @@ pub(crate) struct Found {
 }
 
 impl Found {
+    /// Whether all the songs are there. The rest of an album is what stands under them.
+    pub(crate) fn has_songs(&self) -> bool {
+        self.is_last || matches!(self.body, PageBody::Album(_))
+    }
+
     /// An answer in one piece.
     pub(crate) fn whole(body: PageBody, next: Option<Arc<str>>) -> Self {
         Self {
@@ -497,7 +502,9 @@ impl Pages {
                 return (number, None);
             }
             PageRequest::Collection(CollectionId { kind, id }) => match kind {
-                CollectionKind::Album => catalog.album(id, reply(inbox, number, PageBody::Album)),
+                CollectionKind::Album => {
+                    catalog.album(id, reply_with(inbox, number, PageBody::Album))
+                }
                 CollectionKind::Artist => {
                     catalog.artist(id, reply_with(inbox, number, PageBody::Artist))
                 }

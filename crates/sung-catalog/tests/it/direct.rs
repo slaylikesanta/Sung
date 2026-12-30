@@ -154,7 +154,7 @@ fn pages_are_those_of_the_helper() {
     let (dir, site) = (tempfile::tempdir().unwrap(), site());
     let catalog = open_at(&site, dir.path(), None);
     let id = "MPREb_dSPcmc2ZwIS";
-    let album = wait(|done| catalog.album(id, done)).unwrap();
+    let album = wait(|done| catalog.album(id, done)).unwrap().what;
     let about: Vec<Value> = album
         .artists
         .iter()
