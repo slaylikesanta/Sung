@@ -75,6 +75,53 @@ fn an_artist_page_says_who_they_are_and_has_their_videos() {
     assert!(of_lists.all(|list| list.id.kind == CollectionKind::OnlinePlaylist));
 }
 
+/// The page of an album has a music video in the place of some songs. Its scenes without the song
+/// make it longer, and the words come at the wrong times.
+#[test]
+fn an_album_has_its_recordings_and_not_their_videos() {
+    let page = |has_list: bool| {
+        let video = r#""videoId":"jJ7zLukZhdg","watchEndpointMusicSupportedConfigs":
+            {"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_OMV"}}"#;
+        let button = r#""buttons":[{"musicPlayButtonRenderer":{"playNavigationEndpoint":
+            {"watchPlaylistEndpoint":{"playlistId":"OLAK5uy_it"}}}}],"title""#;
+        let page = compact(&real("album")).replace(r#""videoId":"jJ7zLukZhdg""#, video);
+        let head = r#""musicResponsiveHeaderRenderer":{"#;
+        let (before, after) = page.split_once(head).unwrap();
+        let page = format!("{before}{head}{}", after.replacen(r#""title""#, button, 1));
+        let list = compact(&real("playlist"))
+            .replace("Long Cool Woman (Live)", "The Working Hour")
+            .replace("3:20", "6:32")
+            // It has no head.
+            .replace("musicResponsiveHeaderRenderer", "none");
+        Site::new(move |ask| {
+            Reply::Json(match &*ask.name {
+                "browse MPREb_it" => page.clone(),
+                "browse VLOLAK5uy_it" if has_list => list.clone(),
+                _ => "{}".into(),
+            })
+        })
+    };
+    for (has_list, second) in [(true, "g8XiNKsKyVk"), (false, "jJ7zLukZhdg")] {
+        let (site, dir) = (page(has_list), tempfile::tempdir().unwrap());
+        let catalog = open_at(&site, dir.path(), None);
+        let album = wait(|done| catalog.album("MPREb_it", done)).unwrap();
+        let song = &album.tracks[1];
+        assert_eq!((&*song.id.0, &*song.remote), (second, second));
+        assert_eq!(&*song.title, "The Working Hour");
+        assert_eq!(song.album.as_ref(), album.tracks[0].album.as_ref());
+        assert_eq!(&*album.tracks[0].id.0, "Ye7FKc1JQe4", "that is no video");
+        let said = album.extra.plays.get(&song.id).map(|said| &**said);
+        assert_eq!(said, Some("8.9M plays"));
+        assert_eq!(album.extra.plays.len(), album.tracks.len());
+    }
+}
+
+/// An answer without the spaces between its parts.
+fn compact(answer: &str) -> String {
+    let answer: serde_json::Value = serde_json::from_str(answer).unwrap();
+    answer.to_string()
+}
+
 /// The list of all the songs of an artist says it of each, as their page does of the first.
 #[test]
 fn the_list_of_the_songs_of_an_artist_says_how_often_they_were_played() {

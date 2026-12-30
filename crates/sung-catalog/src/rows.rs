@@ -202,11 +202,16 @@ pub(crate) fn found_song(item: &Value, is_mixed: bool) -> Option<Track> {
 /// a concert, or somebody's own with a picture that stands still.
 pub(crate) fn found_video(item: &Value) -> Option<Video> {
     let track = found_song(item, false)?;
-    let kind = item.get(WIDE).and_then(|row| text(row, FILM));
     Some(Video {
         track,
-        is_official: kind == Some("MUSIC_VIDEO_TYPE_OMV"),
+        is_official: is_film(item),
     })
+}
+
+/// Whether a row plays the music video of its song.
+pub(crate) fn is_film(item: &Value) -> bool {
+    let kind = item.get(WIDE).and_then(|row| text(row, FILM));
+    kind == Some("MUSIC_VIDEO_TYPE_OMV")
 }
 
 /// A song of an album or a playlist. What an album says about all of its songs is in `album`.

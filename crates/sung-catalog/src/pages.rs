@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::json;
 use sung_model::{
-    Artist, Collection, CollectionId, CollectionKind, LyricLine, Playlist, Shelf, Track,
+    Album, Artist, Collection, CollectionId, CollectionKind, LyricLine, Playlist, Shelf, Track,
 };
 use sung_net::Cancel;
 
@@ -47,8 +47,45 @@ pub(crate) fn home(site: &Site, cancel: &Cancel) -> Result<Vec<Shelf>, Trouble> 
 }
 
 /// An album.
-pub(crate) fn album(site: &Site, id: &str, cancel: &Cancel) -> Result<sung_model::Album, Trouble> {
-    answers::album(id, &browse(site, id, cancel)?)
+pub(crate) fn album(site: &Site, id: &str, cancel: &Cancel) -> Result<Album, Trouble> {
+    let answer = browse(site, id, cancel)?;
+    let mut album = answers::album(id, &answer)?;
+    // A music video has scenes without the song, so it is longer than its row says and the words
+    // come at the wrong times. Without that list the videos are better than nothing.
+    if let Some(list) = answers::recorded(&answer)
+        && let Ok(list) = browse(site, &format!("VL{list}"), cancel)
+        && let Ok(songs) = answers::recordings(&list)
+    {
+        put_recordings(&mut album, songs);
+    }
+    Ok(album)
+}
+
+/// Puts the recordings of an album in the place of what its page has for them. One that is not
+/// there under the same name and with the same length stays as it is.
+fn put_recordings(album: &mut Album, mut songs: Vec<Arc<Track>>) {
+    let length = |track: &Track| track.duration.map(|length| length.as_secs());
+    let mut plays = (*album.extra.plays).clone();
+    let tracks = album.tracks.iter().map(|track| {
+        let same = |song: &Arc<Track>| {
+            let apart = length(song).zip(length(track)).map(|(a, b)| a.abs_diff(b));
+            song.title == track.title && apart.is_some_and(|apart| apart <= 1)
+        };
+        let Some(at) = songs.iter().position(same) else {
+            return Arc::clone(track);
+        };
+        let song = songs.remove(at);
+        if let Some(count) = plays.remove(&track.id) {
+            plays.insert(song.id.clone(), count);
+        }
+        Arc::new(Track {
+            id: song.id.clone(),
+            remote: Arc::clone(&song.remote),
+            ..(**track).clone()
+        })
+    });
+    album.tracks = tracks.collect();
+    Arc::make_mut(&mut album.extra).plays = Arc::new(plays);
 }
 
 /// The id of a playlist as players name it.

@@ -36,6 +36,23 @@ fn the_site_is_still_understood() {
     });
 }
 
+/// The page of this album has a music video for each of its first songs.
+#[test]
+#[ignore = "needs the network"]
+fn an_album_of_videos_has_its_recordings() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = real(dir.path());
+    let began = Instant::now();
+    let album = wait(|done| catalog.album("MPREb_wEs2Tm1DMoJ", done)).unwrap();
+    println!("{:?}", began.elapsed());
+    for song in album.tracks.iter() {
+        println!("{} {:?} {}", song.id.0, song.duration, song.title);
+    }
+    assert_eq!(&*album.tracks[1].id.0, "kgzJq_yYnRw");
+    let words = wait(|done| catalog.lyrics("kgzJq_yYnRw", done)).unwrap();
+    assert!(words.unwrap().iter().all(|line| line.start.is_some()));
+}
+
 fn look_at_everything() {
     let dir = tempfile::tempdir().unwrap();
     let catalog = real(dir.path());

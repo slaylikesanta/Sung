@@ -296,6 +296,17 @@ pub(crate) fn album(id: &str, answer: &Value) -> Result<Album, Trouble> {
     })
 }
 
+/// The list with the songs of an album as they were recorded, if its page has the music videos of
+/// some in their place.
+pub(crate) fn recorded(answer: &Value) -> Option<&str> {
+    let (head, rows) = columns(answer).ok()?;
+    let films = list(rows, "musicShelfRenderer/contents").iter();
+    let mut buttons = list(head, "buttons").iter();
+    let plays = "musicPlayButtonRenderer/playNavigationEndpoint/watchPlaylistEndpoint/playlistId";
+    let name = buttons.find_map(|button| text(button, plays))?;
+    films.into_iter().any(rows::is_film).then_some(name)
+}
+
 /// The head of a playlist, its first songs and how to ask for the next.
 #[derive(Debug)]
 pub(crate) struct Listed {
@@ -350,6 +361,13 @@ pub(crate) fn playlist(answer: &Value) -> Result<Listed, Trouble> {
         art: rows::art(head, PICTURES),
         songs: playlist_songs(list(shelf, "contents"))?,
     })
+}
+
+/// The songs of the list that [`recorded`] names. It is a playlist without a head.
+pub(crate) fn recordings(answer: &Value) -> Result<Vec<Arc<Track>>, Trouble> {
+    let place = "contents/twoColumnBrowseResultsRenderer/secondaryContents/sectionListRenderer/\
+                 contents/0/musicPlaylistShelfRenderer/contents";
+    playlist_songs(list(answer, place)).map(|songs| songs.tracks)
 }
 
 /// The songs that follow in a playlist.

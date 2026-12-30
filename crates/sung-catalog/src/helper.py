@@ -380,6 +380,7 @@ class Browse:
 
     def album(self, ask):
         page = self.music.get_album(ask["name"])
+        self.put_recordings(page)
         about = {
             "id": ask["name"],
             "title": page["title"],
@@ -397,6 +398,19 @@ class Browse:
                 "versions": collections(page.get("other_versions")),
             },
         }
+
+    def put_recordings(self, page):
+        """Puts the recordings of an album in the place of their music videos, which are longer."""
+        name, rows = page.get("audioPlaylistId"), page["tracks"]
+        if not name or not any(row.get("videoType") == "MUSIC_VIDEO_TYPE_OMV" for row in rows):
+            return
+        # Without them the videos are better than nothing.
+        with contextlib.suppress(Exception):
+            songs = self.music.get_playlist(name, limit=len(rows))["tracks"]
+            known = {(song["title"], song.get("duration")): song["videoId"] for song in songs}
+            for row in rows:
+                same = known.get((row["title"], row.get("duration")))
+                row["videoId"] = same or row["videoId"]
 
     def playlist(self, ask):
         if ask.get("cookies"):
