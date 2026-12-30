@@ -150,6 +150,8 @@ pub(crate) fn titles(app: &App) -> Vec<&'static str> {
         "Export library",
         "Import library",
     ]);
+    let signed = app.now.sources.cookies.is_some();
+    all.extend(signed.then_some(crate::sources::HISTORY));
     let old = app.now.library.importable.is_some();
     all.extend(old.then_some("Copy from the old Sung"));
     all.extend(crate::taste::TITLES);

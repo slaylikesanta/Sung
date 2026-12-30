@@ -51,10 +51,13 @@ impl Core {
         }
     }
 
-    /// Tells others what happened to a song: the server about its own, and whoever counts what is
-    /// listened to about all of them.
+    /// Tells others what happened to a song: the server and YouTube about their own, and whoever
+    /// counts what is listened to about all of them.
     pub(super) fn tell(&mut self, report: Report) {
         self.listens.tell(&report, &self.store);
+        if let Report::Heard(track, _) = &report {
+            self.heard_there(track);
+        }
         if is_there(&report.track().id.0) && self.view.settings.server_reports {
             self.server.tell(report);
         }

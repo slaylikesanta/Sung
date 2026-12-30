@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command as Program;
 use std::sync::Arc;
+use std::time::Duration;
 
 use sung_model::{
     Art, CollectionId, CollectionKind, Command, Crop, Edit, Fact, Loadable, PageBody, PageRequest,
@@ -390,4 +391,36 @@ fn home_is_chosen_for_who_is_signed_in() {
     rig.until(|now| theirs(now) == Some(true));
     rig.send(Command::ForgetCookies);
     rig.until(|now| theirs(now) == Some(false));
+}
+
+/// What is listened to goes into the history of the account when that is wished, and nothing of a
+/// private session does.
+#[test]
+fn what_is_played_is_told_to_the_account_only_when_wished() {
+    let mut rig = Rig::new();
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    let play = |rig: &mut Rig, song: &str| {
+        rig.play(&[song]);
+        rig.until_playing(song);
+        // More than half of it, at the speed at which a person hears it.
+        rig.pass(Duration::from_secs(2));
+        rig.until(|now| now.player.status == Status::Paused);
+    };
+    let wish = |on| Command::Set(Setting::YoutubeHistory(on));
+    rig.listener.set_speed(1);
+    rig.send(Command::Set(Setting::Autoplay(false)));
+    rig.send(wish(true));
+    play(&mut rig, "tone-nobody");
+    rig.send(wish(false));
+    rig.send(Command::SignIn(Secret::new(line)));
+    rig.until(|now| now.sources.cookies.is_some());
+    play(&mut rig, "tone-unasked");
+    rig.send(wish(true));
+    rig.send(Command::Private(true));
+    play(&mut rig, "tone-private");
+    rig.send(Command::Private(false));
+    play(&mut rig, "tone-heard");
+    let history = rig.home.join("modules").join("history");
+    rig.until(|_| fs::read_to_string(&history).is_ok_and(|text| !text.is_empty()));
+    assert_eq!(fs::read_to_string(&history).unwrap(), "tone-heard\n");
 }

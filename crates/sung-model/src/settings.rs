@@ -223,6 +223,8 @@ pub struct Settings {
     pub server_quality: ServerQuality,
     /// Tell the server what is played, for its own counts and its "now playing".
     pub server_reports: bool,
+    /// Put what is played into the history of the account at YouTube, which recommends by it.
+    pub youtube_history: bool,
     /// Look at the music folders again by itself when something in them changes.
     pub watch_folders: bool,
     /// The output to play through. `None` follows the system.
@@ -273,6 +275,7 @@ impl Default for Settings {
             lyrics_poster: false,
             server_quality: ServerQuality::Original,
             server_reports: true,
+            youtube_history: false,
             watch_folders: true,
             output: None,
             welcomed: true,
@@ -358,6 +361,8 @@ pub enum Setting {
     ServerQuality(ServerQuality),
     /// See [`Settings::server_reports`].
     ServerReports(bool),
+    /// See [`Settings::youtube_history`].
+    YoutubeHistory(bool),
     /// See [`Settings::watch_folders`].
     WatchFolders(bool),
     /// See [`Settings::output`].
@@ -509,6 +514,7 @@ impl Settings {
             Setting::LyricsPoster(value) => self.lyrics_poster = value,
             Setting::ServerQuality(value) => self.server_quality = value,
             Setting::ServerReports(value) => self.server_reports = value,
+            Setting::YoutubeHistory(value) => self.youtube_history = value,
             Setting::WatchFolders(value) => self.watch_folders = value,
             Setting::Output(value) => self.output = value,
             Setting::Welcomed(value) => self.welcomed = value,

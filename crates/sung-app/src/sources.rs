@@ -11,7 +11,7 @@ use sung_assets::{
 };
 use sung_model::{
     Collection, CollectionId, Command, Edit, Fact, Link, Loadable, More, PageBody, PageRequest,
-    Question, Scan, SearchResults, Source, Track, View,
+    Question, Scan, SearchResults, Setting, Source, Track, View,
 };
 use sung_theme::{metrics, space, type_scale};
 use sung_ui::{Button, Item, Look, Row, Rows, assist_chip, blank, chip, line, message, rows};
@@ -551,6 +551,9 @@ pub(crate) fn settings(app: &App) -> Group {
     }
 }
 
+/// The switch for what was played, once there is an account.
+pub(crate) const HISTORY: &str = "Add what I play to YouTube history";
+
 /// The account at YouTube: a page where one signs in, and for who cannot use that, the cookies of a
 /// browser. Music comes without it, so this stands last.
 fn account(app: &App) -> Vec<Entry> {
@@ -564,7 +567,14 @@ fn account(app: &App) -> Vec<Entry> {
         let detail = format!("Added {}", words::ago(at, SystemTime::now()));
         let out = button("settings cookies", "Sign out", "Sign out of YouTube")
             .on_press(|app: &mut App| app.send(Command::ForgetCookies));
-        return vec![entry(t, "YouTube account", Some(&detail), out)];
+        let history = crate::settings::toggle(
+            app,
+            HISTORY,
+            Some("YouTube recommends by it. Nothing of private listening is sent"),
+            app.now.settings.youtube_history,
+            Setting::YoutubeHistory,
+        );
+        return vec![entry(t, "YouTube account", Some(&detail), out), history];
     }
     let file = button("settings cookies", "Add", "Add YouTube cookies")
         .on_press(|_: &mut App, tx: &mut Tx| files::choose(Purpose::Cookies, tx));

@@ -517,6 +517,16 @@ class Browse:
         page = self.signed(ask, find) if ask.get("cookies") else find(self.music)
         return [song for song in tracks(page["tracks"]) if song["id"] != ask["name"]]
 
+    def heard(self, ask):
+        """Puts a song into what the person has listened to at the site. The only thing that is
+        changed there."""
+
+        def add(music):
+            # The address for it comes with the song and is good for one time.
+            return music.add_history_item(music.get_song(ask["name"])).status_code == 204
+
+        return self.signed(ask, add)
+
     def loudness(self, ask):
         page = self.music.get_song(ask["name"])
         for offer in (page.get("streamingData") or {}).get("adaptiveFormats") or []:

@@ -59,6 +59,13 @@ impl Core {
         None
     }
 
+    /// Puts a song that was listened to into the history of the account, if that is wished.
+    pub(super) fn heard_there(&mut self, track: &Track) {
+        if track.source == Source::YouTube && self.view.settings.youtube_history {
+            self.account.says(self.pages.heard(&track.remote));
+        }
+    }
+
     /// Shows the library as it is now, with what is in the account.
     pub(super) fn show_library(&mut self) {
         let library = self.account.with(&self.library);

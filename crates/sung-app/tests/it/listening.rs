@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use rune::{FileDialogKind, Key};
-use sung_model::{Clearing, Command, Date, Fact, Loadable, Question, Session, Span};
+use sung_model::{Clearing, Command, Date, Fact, Loadable, Question, Session, Setting, Span};
 use sung_testkit::{State, track};
 
 use crate::rig::{NARROW, Rig, TALL, WIDE};
@@ -285,6 +285,11 @@ fn cookies_that_were_brought_can_be_removed() {
     rig.asked();
     rig.click("settings cookies");
     assert_eq!(rig.asked(), [Command::ForgetCookies]);
+    // Nothing is sent there before somebody says so.
+    let history = "set Add what I play to YouTube history";
+    assert_eq!(rig.is_on(history), Some(false));
+    rig.click(history);
+    assert_eq!(rig.asked(), [Command::Set(Setting::YoutubeHistory(true))]);
     // The page where one signs in is only offered to who is not.
     assert!(!rig.has("settings sign in"));
 }

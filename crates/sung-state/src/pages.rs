@@ -221,6 +221,11 @@ impl Pages {
         (number, ticket)
     }
 
+    /// See [`Catalog::heard`].
+    pub(crate) fn heard(&self, video: &str) -> Option<Ticket> {
+        self.catalog.heard(video)
+    }
+
     /// The open pages.
     pub(crate) fn view(&mut self) -> Arc<HashMap<PageRequest, Page>> {
         let entries = &self.entries;

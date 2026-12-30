@@ -365,6 +365,7 @@ fn all_chosen() -> Settings {
         lyrics_poster: true,
         server_quality: ServerQuality::Low,
         server_reports: false,
+        youtube_history: true,
         watch_folders: false,
         output: Some("the desk".into()),
         welcomed: true,

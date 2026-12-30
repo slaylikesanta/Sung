@@ -3,6 +3,7 @@
 import contextlib
 import os
 import time
+from types import SimpleNamespace
 
 CALLS = {}
 
@@ -124,7 +125,13 @@ class YTMusic:
             pass
         # 3 dB below -7 LUFS, whatever is measured.
         offers = [{"loudnessDb": -3.0}] if name.startswith("said") else []
-        return {"streamingData": {"adaptiveFormats": offers}}
+        return {"name": name, "streamingData": {"adaptiveFormats": offers}}
+
+    def add_history_item(self, song):
+        assert self.is_signed
+        with open(os.path.join(os.environ["PYTHONPATH"], "history"), "a") as file:
+            file.write(song["name"] + "\n")
+        return SimpleNamespace(status_code=204)
 
     def get_lyrics(self, name, timestamps):
         if name.startswith("sung"):

@@ -1,11 +1,13 @@
 //! What the person keeps in their account at YouTube: the songs they like there and their
-//! playlists. It stands in the library with what is kept here, and is only read. None of it is
-//! written into the library on the disk, so it is gone with the account.
+//! playlists. It stands in the library with what is kept here, and is only read; the one thing that
+//! is told there is what was listened to, for who wants that. None of it is written
+//! into the library on the disk, so it is gone with the account.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use sung_catalog::Ticket;
 use sung_model::{Collection, Library, PageBody, Problem, Track, TrackId, View};
 
 use crate::pages::{Answer, Asked};
@@ -14,6 +16,9 @@ use crate::pages::{Answer, Asked};
 const AGE: Duration = Duration::from_mins(30);
 /// The same when it could not be had.
 const REST: Duration = Duration::from_mins(1);
+
+/// So many songs are said to be listened to at the same time at most.
+const SAYING: usize = 8;
 
 type Songs = Arc<[Arc<Track>]>;
 
@@ -43,6 +48,8 @@ pub(crate) struct Account {
     joined: Option<(Songs, Songs)>,
     /// It was said that one has to sign in again.
     told: bool,
+    /// The last songs that are said to be listened to, the newest last.
+    saying: VecDeque<Ticket>,
 }
 
 /// What is to be done after an answer.
@@ -58,6 +65,14 @@ pub(crate) enum Then {
 }
 
 impl Account {
+    /// Keeps what stands for a question until it was surely answered.
+    pub(crate) fn says(&mut self, ticket: Option<Ticket>) {
+        self.saying.extend(ticket);
+        if self.saying.len() > SAYING {
+            self.saying.pop_front();
+        }
+    }
+
     fn part(&mut self, view: View) -> &mut Part {
         if view == View::Liked {
             &mut self.likes

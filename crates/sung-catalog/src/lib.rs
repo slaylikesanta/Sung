@@ -522,6 +522,15 @@ impl Catalog {
         )
     }
 
+    /// Puts a song into what the person who is signed in has listened to at the site. Nobody waits
+    /// for that, so it is not said how it went. `None` if nobody is signed in.
+    pub fn heard(&self, video: &str) -> Option<Ticket> {
+        let cookies = self.signed();
+        let question = json!({"op": "heard", "name": video, "cookies": cookies});
+        let ask = || self.helpers.browse.ask(question, PAGE, |_| {}).into();
+        (!cookies.is_null()).then(ask)
+    }
+
     /// Videos that some words find, some 20. The site alone is asked, because the helper does not
     /// say which is the one that was made for a song.
     pub fn videos(
