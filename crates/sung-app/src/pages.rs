@@ -1319,6 +1319,9 @@ fn play_buttons(app: &App, id: &CollectionId, large: bool) -> El {
         )
 }
 
+/// What the site calls the page with all the songs people play of an artist, too.
+const TOP_SONGS: &str = "Top songs";
+
 /// An artist: the photo across the pane, what people play most, and the records.
 /// While they are on their way, `waiting` stands in for all but the photo.
 fn artist(
@@ -1345,13 +1348,13 @@ fn artist(
             .child(sinks(
                 app,
                 "popular head",
-                shelf_head(app, "popular", "Popular", all),
+                shelf_head(app, "popular", TOP_SONGS, all),
             ))
             .child(
                 col()
                     .w_full()
                     .role("list")
-                    .label("Popular")
+                    .label(TOP_SONGS)
                     .focus_group()
                     .children(first.map(|(i, track)| {
                         let key = format!("song {}", track.id.0);
@@ -1366,6 +1369,12 @@ fn artist(
             .key("person play")
             .px(margin)
             .py(space::L)
+    });
+    // Its place is there before it is known, or the name would jump up.
+    let audience = &person.extra.audience;
+    let audience = (waiting.is_some() || !audience.is_empty()).then(|| {
+        let words = if audience.is_empty() { " " } else { audience };
+        line(words, type_scale::TITLE_MEDIUM, rune::Color::WHITE).key("audience")
     });
     let body = match waiting {
         Some(waiting) => state_of(app, "person waiting", waiting),
@@ -1414,20 +1423,26 @@ fn artist(
         .child(shade)
         .child(beside_cover(
             app,
-            "name",
-            paragraph(
-                &**name,
-                if layout.class > WindowClass::Compact {
-                    type_scale::DISPLAY_MEDIUM
-                } else {
-                    type_scale::DISPLAY_SMALL
-                },
-                rune::Color::WHITE,
-            )
-            .max_lines(2)
-            .role("heading")
-            .level(1)
-            .pin(Some(margin), None, Some(margin), Some(space::L)),
+            "names",
+            col()
+                .gap(space::XS)
+                .child(
+                    paragraph(
+                        &**name,
+                        if layout.class > WindowClass::Compact {
+                            type_scale::DISPLAY_MEDIUM
+                        } else {
+                            type_scale::DISPLAY_SMALL
+                        },
+                        rune::Color::WHITE,
+                    )
+                    .key("name")
+                    .max_lines(2)
+                    .role("heading")
+                    .level(1),
+                )
+                .children(audience)
+                .pin(Some(margin), None, Some(margin), Some(space::L)),
         ));
     page_scroll(app, col().w_full().child(hero).child(body))
 }

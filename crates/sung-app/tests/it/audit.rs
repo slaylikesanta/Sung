@@ -90,9 +90,11 @@ fn look(rig: &mut Rig, size: (f32, f32)) -> Vec<String> {
             }
             // It holds a button, whose words are the button's and not its own. A switch says in
             // its description what is written under its name.
-            // An artist's name stands on the photo and its shade, and the name of a place on the
-            // pill that glides there. Those lie beside them in the tree and are not looked at.
-            A11yAuditRule::LowTextContrast => key == "name" || key.ends_with("/beside"),
+            // An artist's name and how many listen stand on the photo and its shade, and the name of a
+            // place on the pill that glides there. Those lie beside them in the tree and are not looked at.
+            A11yAuditRule::LowTextContrast => {
+                ["name", "audience"].contains(&key) || key.ends_with("/beside")
+            }
             A11yAuditRule::LabelInNameMismatch => key == "top result" || issue.role == "switch",
             _ => false,
         };

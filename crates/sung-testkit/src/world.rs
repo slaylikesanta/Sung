@@ -562,6 +562,7 @@ fn source_pages(source: Source) -> HashMap<PageRequest, Page> {
             tracks: songs(18),
             more: More::End,
             show: None,
+            plays: Arc::default(),
         };
         let request = PageRequest::Collection(list.id.clone());
         pages.insert(request, ready(PageBody::Playlist(page)));

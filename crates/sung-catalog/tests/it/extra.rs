@@ -18,6 +18,7 @@ fn site() -> Site {
             ),
             "browse MPREb_one" => real("album").replace("Releases for you", "Other versions"),
             "browse MPREb_two" => real("album"),
+            "browse VLPLsongs" => real("artist_songs"),
             _ => "{}".into(),
         })
     })
@@ -72,6 +73,24 @@ fn an_artist_page_says_who_they_are_and_has_their_videos() {
         .filter(|shelf| lists.contains(&&*shelf.title));
     let mut of_lists = of_lists.flat_map(|shelf| shelf.items.iter());
     assert!(of_lists.all(|list| list.id.kind == CollectionKind::OnlinePlaylist));
+}
+
+/// The list of all the songs of an artist says it of each, as their page does of the first.
+#[test]
+fn the_list_of_the_songs_of_an_artist_says_how_often_they_were_played() {
+    let (site, dir) = (site(), tempfile::tempdir().unwrap());
+    let catalog = open_at(&site, dir.path(), None);
+    let list = wait(|done| catalog.playlist("PLsongs", None, done))
+        .unwrap()
+        .what;
+    assert!(!list.tracks.is_empty());
+    for track in &*list.tracks {
+        let said = list.plays.get(&track.id);
+        assert!(
+            said.is_some_and(|said| said.ends_with(" plays")),
+            "{track:?}"
+        );
+    }
 }
 
 /// Views are of a video, and would stand beside plays as if they were as many of the same.

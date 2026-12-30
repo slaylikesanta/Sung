@@ -209,6 +209,9 @@ pub fn country(code: &str) -> Option<&'static str> {
     found.map(|(_, name)| *name)
 }
 
+/// How often songs were played, as the source writes it: "2.4B plays".
+pub type Plays = Arc<HashMap<TrackId, Arc<str>>>;
+
 /// What a source says of an artist or an album beyond their songs. Any of it may be empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Extra {
@@ -216,8 +219,8 @@ pub struct Extra {
     pub about: Arc<str>,
     /// How many people listen, as the source writes it: "214M monthly audience".
     pub audience: Arc<str>,
-    /// How often each song was played, as the source writes it: "2.4B plays".
-    pub plays: Arc<HashMap<TrackId, Arc<str>>>,
+    /// How often each song was played.
+    pub plays: Plays,
     /// The list with all their songs that people play, of which their page has the first.
     pub songs: Option<CollectionId>,
     /// Their videos.
@@ -324,7 +327,7 @@ impl Default for Finds {
         Self {
             country: EVERYWHERE.into(),
             looks: Looks::default(),
-            plays: false,
+            plays: true,
             lift: false,
         }
     }

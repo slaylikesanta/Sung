@@ -165,6 +165,8 @@ pub struct Playlist {
     pub more: More,
     /// What is said about it and its episodes if it is a podcast.
     pub show: Option<Arc<Show>>,
+    /// How often its songs were played, where the source says so.
+    pub plays: crate::Plays,
 }
 
 /// What a podcast says beyond its episodes.

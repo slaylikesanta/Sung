@@ -25,6 +25,22 @@ use crate::words;
 /// How far a key moves the edge of a column.
 const STEP: f32 = space::S;
 
+/// Room for "379M plays".
+const TOLD: f32 = 88.0;
+
+/// The place among the columns of what a source says of how often a song was played: right after
+/// the title and the artist, which are always there.
+pub(crate) const AFTER_ARTIST: usize = 2;
+
+/// What stands there in a row.
+pub(crate) fn told(words: &str) -> Line {
+    Line {
+        words: words.to_owned(),
+        share: TOLD,
+        spoken: None,
+    }
+}
+
 /// The width of every column of a list as it is drawn. 0 is not there.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Cells([f32; Column::ALL.len()]);
@@ -237,7 +253,9 @@ pub(crate) fn cells(app: &App, list: &List, style: Style) -> Cells {
     let columns = app.columns_of(list);
     let lead = style.size.cover + space::M;
     let room = style.width - 2.0 * style.margin - lead - tail(columns, style.grip);
-    Cells::new(columns, room)
+    let is_told = crate::about::plays(app, list).is_some();
+    let told = if is_told { TOLD + space::L } else { 0.0 };
+    Cells::new(columns, room - told)
 }
 
 /// What stands in the columns of a song after its title. `reason` is why it cannot be played.
@@ -323,10 +341,26 @@ pub(crate) fn head(app: &App, list: &List, style: Style) -> Option<El> {
         share: *share,
         sorted: sorted(*column),
     });
-    let heads: Vec<Head> = heads.collect();
+    let mut heads: Vec<Head> = heads.collect();
+    let is_told = crate::about::plays(app, list).is_some();
+    if is_told {
+        let told = Head {
+            words: Column::Plays.name().to_owned(),
+            share: TOLD,
+            sorted: None,
+        };
+        heads.insert(AFTER_ARTIST, told);
+    }
+    // The column of what is told has no order and no edge of its own.
+    let own = |at: usize| match at {
+        _ if !is_told || at < AFTER_ARTIST => Some(at),
+        AFTER_ARTIST => None,
+        _ => Some(at - 1),
+    };
     let held = app.shaping.as_ref().and_then(|now| now.held);
     let wire = |at: usize, cell: El| {
-        let Some((column, _)) = shown.get(at).copied().filter(|_| can) else {
+        let column = own(at).and_then(|at| Some((at, shown.get(at)?.0)));
+        let Some((at, column)) = column.filter(|_| can) else {
             return cell;
         };
         let list = list.clone();
@@ -334,6 +368,7 @@ pub(crate) fn head(app: &App, list: &List, style: Style) -> Option<El> {
             .on_press(move |app: &mut App, tx: &mut Tx| app.sort(&list, column.sort(), tx))
     };
     let edge = |at: usize| {
+        let at = own(at)?;
         let (column, wide) = shown.get(at).copied().filter(|_| can)?;
         let next = shown.get(at + 1)?;
         let both = wide + next.1;

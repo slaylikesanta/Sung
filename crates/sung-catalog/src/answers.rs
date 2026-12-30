@@ -1,12 +1,13 @@
 //! The site's answers as pages: where in them the rows are, and what stands over them.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
 use sung_model::{
     Album, Artist, Collection, CollectionId, CollectionKind, LyricLine, More, SearchFilter, Shelf,
-    Track,
+    Track, TrackId,
 };
 
 use crate::Video;
@@ -309,6 +310,8 @@ pub(crate) struct Listed {
 #[derive(Debug, Default)]
 pub(crate) struct Songs {
     pub(crate) tracks: Vec<Arc<Track>>,
+    /// How often they were played, which the list of an artist's songs says.
+    pub(crate) plays: HashMap<TrackId, Arc<str>>,
     /// How many rows the site sent, those that cannot be played among them.
     pub(crate) rows: usize,
     pub(crate) next: Option<Arc<str>>,
@@ -367,6 +370,7 @@ fn playlist_songs(rows: &[Value]) -> Result<Songs, Trouble> {
     });
     Ok(Songs {
         tracks: songs(rows, |row| rows::listed_song(row, None))?,
+        plays: crate::extra::plays(rows),
         rows: rows.len() - usize::from(token.is_some()),
         next: token.map(Into::into),
     })

@@ -94,9 +94,6 @@ fn discs(app: &App, list: &List, rows: usize, row: f32) -> Headed<u16> {
     Headed { heads, rows, row }
 }
 
-/// Room for "379M plays".
-const PLAYS: f32 = 88.0;
-
 /// How the rows of a list look.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Style {
@@ -123,6 +120,16 @@ impl Style {
         let flat = self.numbered || self.columns();
         let size = if flat { app.flat_row() } else { app.tall_row() };
         Self { size, ..self }
+    }
+
+    /// The same for the songs of this list: those of an album get a second line where it is said
+    /// how often they were played.
+    fn of(self, app: &App, list: &List) -> Self {
+        if self.numbered && crate::about::plays(app, list).is_some() {
+            let size = app.tall_row();
+            return Self { size, ..self };
+        }
+        self
     }
 }
 
@@ -174,22 +181,8 @@ pub(crate) fn song(
         picture.children(bars)
     };
     let artist = track.artist_line();
-    let plays = crate::about::plays(app, list, track);
-    // Rows of one line have it beside the time, and where there is little room only its number.
-    let beside = plays.as_ref().filter(|_| style.numbered || style.columns());
-    let beside = beside.map(|plays| {
-        let (words, width) = if style.width >= metrics::GRIP_BESIDE_TIME {
-            (&**plays, PLAYS)
-        } else {
-            (plays.split(' ').next().unwrap_or_default(), metrics::TIME)
-        };
-        text(words)
-            .font(weighed(type_scale::tabular(type_scale::LABEL_MEDIUM)))
-            .color(quiet)
-            .align(rune::Align::End)
-            .w(width)
-            .label(&**plays)
-    });
+    let told = crate::about::plays(app, list);
+    let plays = told.and_then(|told| told.get(&track.id));
     let mut line = Row::new(t, key, &*track.title)
         .leading(leading)
         .margin(style.margin)
@@ -202,11 +195,17 @@ pub(crate) fn song(
         .dim(reason.is_some() || away);
     line = if style.columns() {
         let title = cells.shown().next().map_or(1.0, |(_, share)| share);
-        line.columns(title, columns::lines(app, track, cells, reason))
+        let mut lines = columns::lines(app, track, cells, reason);
+        // The place stays where it is not said, for the columns after it.
+        if told.is_some() {
+            let said = plays.map_or("", |plays| &**plays);
+            lines.insert(columns::AFTER_ARTIST - 1, columns::told(said));
+        }
+        line.columns(title, lines)
     } else {
         // On an album every song has the same artist, but not the same reason.
         let artist = match &plays {
-            _ if style.numbered => String::new(),
+            _ if style.numbered && told.is_none() => String::new(),
             Some(plays) => format!("{artist} \u{b7} {plays}"),
             None => artist,
         };
@@ -247,7 +246,7 @@ pub(crate) fn song(
     });
     let carriage = app.carriage(list, i);
     let mut line = line.lifted(carriage.held);
-    for end in beside.into_iter().chain(time).chain([button]).chain(grip) {
+    for end in time.into_iter().chain([button]).chain(grip) {
         line = line.trailing(end);
     }
     let line = app
@@ -472,6 +471,7 @@ pub(crate) fn songs(app: &App, list: &List, label: &str, style: Style) -> El {
 
 /// The same for whatever scrolls at `place`.
 pub(crate) fn songs_in(app: &App, list: &List, label: &str, style: Style, place: Place) -> El {
+    let style = style.of(app, list);
     let shown = app.arranged(list);
     let names = app.names.borrow_mut().of(&shown.tracks);
     let cells = columns::cells(app, list, style);

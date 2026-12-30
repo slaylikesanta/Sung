@@ -37,7 +37,7 @@ pub use facts::{
 };
 pub use finds::{
     COUNTRIES, Charts, EVERYWHERE, Explore, Explored, Extra, Find, Finds, Follows, Front,
-    LineSpace, Listened, Looks, Mood, Ranked, Trend, country,
+    LineSpace, Listened, Looks, Mood, Plays, Ranked, Trend, country,
 };
 pub use folders::{Folder, FolderEdit};
 pub use keys::{ALT, CTRL, Chord, Keys, NoChord, Press, Refusal, Shortcut};

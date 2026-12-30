@@ -324,7 +324,10 @@ fn is_open(all: &[ElementInfo], words: &ElementInfo) -> bool {
         && all.iter().filter(|over| over.opacity > 0.0).all(|over| {
             let key = over.key.as_deref().unwrap_or_default();
             let [left, top, wide, high] = over.rect;
-            let apart = x >= left + wide || x + w <= left || y >= top + high || y + h <= top;
+            // What scrolls fades away right above the player.
+            let fade = if key == "player" { 16.0 } else { 0.0 };
+            let above = y + h + fade <= top;
+            let apart = x >= left + wide || x + w <= left || y >= top + high || above;
             !floats.contains(&key) || apart || words.path.starts_with(&over.path)
         })
 }

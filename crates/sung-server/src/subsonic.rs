@@ -459,6 +459,7 @@ impl Subsonic {
                     more: More::End,
                     tracks: self.tracks(first(list(playlist, "entry"))).into(),
                     show: None,
+                    plays: Arc::default(),
                 })
             }
         };
@@ -724,5 +725,6 @@ pub(crate) fn genre_page(
         more: if more { More::There } else { More::End },
         tracks: tracks.into(),
         show: None,
+        plays: Arc::default(),
     }
 }

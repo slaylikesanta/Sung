@@ -429,7 +429,7 @@ fn all_chosen() -> Settings {
                 rise: true,
                 space: LineSpace::Wide,
             },
-            plays: true,
+            plays: false,
             lift: true,
         },
     }

@@ -153,6 +153,7 @@ pub fn playlist(n: usize, songs: usize, editable: bool) -> Playlist {
         more: More::End,
         tracks: tracks(songs),
         show: None,
+        plays: Arc::default(),
     }
 }
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rune::{El, SurfaceFit, Tx, col, el, text};
 use sung_model::{
     Album, Artist, Collection, CollectionId, CollectionKind, Command, Extra, Find, Loadable,
-    PageBody, PageRequest, Setting, Shelf, Track,
+    PageBody, PageRequest, Plays, Setting, Shelf,
 };
 use sung_theme::{metrics, shape, space, state, type_scale};
 use sung_ui::{Button, Item, Look, dialog, line as words_of, paragraph, ring, scrolls, weighed};
@@ -158,29 +158,29 @@ pub(crate) fn dialog_of(app: &App, who: &Collection, extra: &Extra) -> El {
         .modal(true, |app: &mut App| app.overlay = None)
 }
 
-/// How often a song of a page was played, if the person wants to see that and somebody says it.
-pub(crate) fn plays(app: &App, list: &List, track: &Track) -> Option<Arc<str>> {
-    let said = extra(app, list).filter(|_| app.now.settings.finds.plays)?;
-    said.plays.get(&track.id).cloned()
+/// How often the songs of a list were played, if somebody says it and the person wants to see it.
+pub(crate) fn plays<'a>(app: &'a App, list: &List) -> Option<&'a Plays> {
+    said(app, list).filter(|_| app.now.settings.finds.plays)
 }
 
-/// What the page that a list is on says beyond it.
-pub(crate) fn extra<'a>(app: &'a App, list: &List) -> Option<&'a Extra> {
+/// The same whether they want to see it or not.
+fn said<'a>(app: &'a App, list: &List) -> Option<&'a Plays> {
     let List::Page(request) = list else {
         return None;
     };
-    match app.now.page(request)? {
-        Loadable::Ready(PageBody::Album(album)) => Some(&album.extra),
-        Loadable::Ready(PageBody::Artist(person)) => Some(&person.extra),
-        _ => None,
-    }
+    let said = match app.now.page(request)? {
+        Loadable::Ready(PageBody::Album(album)) => &album.extra.plays,
+        Loadable::Ready(PageBody::Artist(person)) => &person.extra.plays,
+        Loadable::Ready(PageBody::Playlist(list)) => &list.plays,
+        _ => return None,
+    };
+    (!said.is_empty()).then_some(said)
 }
 
 /// The line in the menu of a page that says how often songs were played: a switch for it.
 pub(crate) fn line(app: &App, id: &CollectionId) -> Option<(Item, Act)> {
     let list = List::Page(PageRequest::Collection(id.clone()));
-    let said = extra(app, &list).filter(|extra| !extra.plays.is_empty());
-    said.map(|_| {
+    said(app, &list).map(|_| {
         let on = app.now.settings.finds.plays;
         let mut item = Item::new("menu plays", &sung_assets::CHART, "Show play counts").apart();
         item.checked = on;

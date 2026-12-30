@@ -316,6 +316,7 @@ fn a_look_takes_the_albums_of_an_artist_and_the_dates_of_a_podcast() {
         editable: false,
         tracks: [track("a"), track("b")].into(),
         more: More::End,
+        plays: Arc::default(),
         show: Some(Arc::new(Show {
             about: "".into(),
             notes: ["5h ago", "Dec 5"]

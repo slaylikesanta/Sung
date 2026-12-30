@@ -490,6 +490,7 @@ pub(crate) fn page(
             tracks: tracks.into(),
             more: More::End,
             show: None,
+            plays: Arc::default(),
         }),
     }))
 }

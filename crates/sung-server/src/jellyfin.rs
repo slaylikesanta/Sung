@@ -532,6 +532,7 @@ impl Jellyfin {
                 more: More::End,
                 tracks: self.tracks(&self.entries(remote, cancel)?).into(),
                 show: None,
+                plays: Arc::default(),
             }),
         };
         Ok(Answer { body, next: None })

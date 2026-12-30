@@ -434,6 +434,7 @@ pub(crate) fn collection(
                 more: More::End,
                 tracks: liked,
                 show: None,
+                plays: Arc::default(),
             })))
         }
         CollectionKind::Playlist if id.is_smart() || id.is_mix() => {
@@ -505,6 +506,7 @@ pub(crate) fn playlist(connection: &Connection, id: &str) -> Result<Option<Playl
         )?
         .into(),
         show: None,
+        plays: Arc::default(),
     }))
 }
 

@@ -184,6 +184,7 @@ fn part(summary: Collection, about: Arc<str>, found: Episodes, before: usize) ->
                 about,
                 notes: notes.into(),
             })),
+            plays: Arc::default(),
         },
         next,
         is_last: true,

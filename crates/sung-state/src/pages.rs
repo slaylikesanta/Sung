@@ -884,6 +884,12 @@ impl Entry {
                             notes: show.notes.iter().chain(new).cloned().collect(),
                         })
                     }),
+                    plays: if new.plays.is_empty() {
+                        Arc::clone(&before.plays)
+                    } else {
+                        let all = before.plays.iter().chain(&*new.plays);
+                        Arc::new(all.map(|(id, said)| (id.clone(), said.clone())).collect())
+                    },
                     ..before.clone()
                 };
                 (PageBody::Playlist(playlist), rows)

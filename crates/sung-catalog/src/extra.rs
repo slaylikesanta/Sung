@@ -33,7 +33,7 @@ pub(crate) fn of_artist(head: &Value, sections: &[Value]) -> Extra {
     Extra {
         about: about(&whole(head, "description/runs")),
         audience: whole(head, "monthlyListenerCount/runs").into(),
-        plays: plays(songs.map_or(&[], |songs| list(songs, "contents"))),
+        plays: Arc::new(plays(songs.map_or(&[], |songs| list(songs, "contents")))),
         videos: videos.into(),
         ..Extra::default()
     }
@@ -49,7 +49,7 @@ pub(crate) fn of_album(answer: &Value, head: &Value, rows: &[Value]) -> Extra {
     let text = "description/musicDescriptionShelfRenderer/description/runs";
     Extra {
         about: about(&whole(head, text)),
-        plays: plays(rows),
+        plays: Arc::new(plays(rows)),
         versions: versions.map_or_else(Default::default, |shelf| shelf.items),
         ..Extra::default()
     }
@@ -70,7 +70,6 @@ pub(crate) fn about(text: &str) -> Arc<str> {
 }
 
 /// How often the songs of these rows were played.
-fn plays(songs: &[Value]) -> Arc<HashMap<TrackId, Arc<str>>> {
-    let said = songs.iter().filter_map(rows::plays);
-    Arc::new(said.collect())
+pub(crate) fn plays(songs: &[Value]) -> HashMap<TrackId, Arc<str>> {
+    songs.iter().filter_map(rows::plays).collect()
 }

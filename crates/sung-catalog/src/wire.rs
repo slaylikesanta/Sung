@@ -243,6 +243,8 @@ impl From<Playlist> for Part<model::Playlist> {
                     notes: show.notes.into(),
                 })
             }),
+            // The library behind the helper does not read them.
+            plays: Arc::default(),
         };
         Self {
             what,

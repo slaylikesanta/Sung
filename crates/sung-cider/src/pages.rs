@@ -230,6 +230,7 @@ fn playlist(api: &Api, id: &str, cancel: &Cancel) -> Result<PageBody, Trouble> {
         more: More::End,
         tracks: tracks(api, &path, cancel)?,
         show: None,
+        plays: Arc::default(),
     }))
 }
 

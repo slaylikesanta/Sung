@@ -71,8 +71,8 @@ pub(crate) fn playlist(
 ) -> Answer<Playlist> {
     let id = name_of(id);
     if let Some((rows, token)) = after {
-        let tracks = rest(site, rows, token, cancel)?;
-        return Ok(listed(id, Head::default(), tracks, None));
+        let songs = rest(site, rows, token, cancel)?;
+        return Ok(listed(id, Head::default(), songs, None));
     }
     if is_mix(id) {
         let songs = watch(site, None, Some(id), None, cancel)?.songs;
@@ -80,11 +80,16 @@ pub(crate) fn playlist(
             title: "Mix".into(),
             ..Head::default()
         };
+        let songs = Songs {
+            tracks: songs,
+            ..Songs::default()
+        };
         return Ok(listed(id, head, songs, None));
     }
     let found = answers::playlist(&browse(site, &format!("VL{id}"), cancel)?)?;
-    let Songs { tracks, rows, next } = found.songs;
-    let next = next.filter(|_| rows < MOST_TRACKS);
+    let mut songs = found.songs;
+    let rows = songs.rows;
+    let next = songs.next.take().filter(|_| rows < MOST_TRACKS);
     let head = Head {
         title: found.title,
         author: found.author,
@@ -93,7 +98,7 @@ pub(crate) fn playlist(
         art: found.art,
     };
     let next = next.map(|token| format!("{rows}:{token}").into());
-    Ok(listed(id, head, tracks, next))
+    Ok(listed(id, head, songs, next))
 }
 
 /// What stands over a list.
@@ -105,7 +110,8 @@ struct Head {
     art: Option<sung_model::Art>,
 }
 
-fn listed(id: &str, head: Head, tracks: Vec<Arc<Track>>, next: Option<Arc<str>>) -> Part<Playlist> {
+fn listed(id: &str, head: Head, songs: Songs, next: Option<Arc<str>>) -> Part<Playlist> {
+    let Songs { tracks, plays, .. } = songs;
     let count = match head
         .count
         .filter(|count| *count > 0)
@@ -134,6 +140,7 @@ fn listed(id: &str, head: Head, tracks: Vec<Arc<Track>>, next: Option<Arc<str>>)
             more: more(next.as_ref()),
             tracks: tracks.into(),
             show: None,
+            plays: Arc::new(plays),
         },
         next,
         is_last: true,
@@ -141,13 +148,8 @@ fn listed(id: &str, head: Head, tracks: Vec<Arc<Track>>, next: Option<Arc<str>>)
 }
 
 /// Songs of a playlist from a place on.
-fn rest(
-    site: &Site,
-    mut rows: usize,
-    token: &str,
-    cancel: &Cancel,
-) -> Result<Vec<Arc<Track>>, Trouble> {
-    let mut tracks = Vec::new();
+fn rest(site: &Site, mut rows: usize, token: &str, cancel: &Cancel) -> Result<Songs, Trouble> {
+    let mut songs = Songs::default();
     let mut next = Some(Arc::from(token));
     while let Some(token) = next.filter(|_| rows < MOST_TRACKS) {
         let body = json!({"continuation": token});
@@ -156,10 +158,11 @@ fn rest(
             break;
         }
         rows += more.rows;
-        tracks.extend(more.tracks);
+        songs.tracks.extend(more.tracks);
+        songs.plays.extend(more.plays);
         next = more.next;
     }
-    Ok(tracks)
+    Ok(songs)
 }
 
 /// An artist: first with the five songs of the page, whose lengths it does not say, then with

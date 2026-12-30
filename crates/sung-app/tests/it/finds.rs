@@ -7,7 +7,6 @@ use sung_model::{Collection, Command, Find, PageBody, PageRequest, SearchFilter,
 use sung_testkit::State;
 
 use crate::rig::{NARROW, Rig, Screen, WIDE};
-use crate::scenes::{SCENES, Scene};
 
 const SHOW: &str = "home New episodes OnlinePlaylist MPSPPLshow0";
 const TALL: Screen = Screen::new(1200.0, 1600.0);
@@ -185,50 +184,89 @@ fn a_new_episode_leads_to_its_podcast() {
 }
 
 #[test]
-fn how_often_a_song_was_played_is_shown_when_that_is_wished() {
-    for (scene, row) in [
-        ("album", "song youtube:song0"),
-        ("artist", "song youtube:song0"),
-    ] {
+fn how_often_a_song_was_played_is_shown_unless_that_is_not_wished() {
+    for scene in ["album", "artist"] {
         let mut rig = Rig::named(scene, WIDE);
-        assert!(!rig.says("2.4B plays"), "{scene}");
+        let words = all_words(&mut rig);
+        assert!(words.contains("2.4B plays"), "{scene}: {words}");
         rig.asked();
         rig.click("page more");
         rig.wait(0.6);
         rig.click("menu plays");
-        let choice = Setting::Finds(Find::Plays(true));
+        let choice = Setting::Finds(Find::Plays(false));
         assert_eq!(rig.asked(), [Command::Set(choice)], "{scene}");
         rig.engine.change(|now| {
             let mut settings = (*now.settings).clone();
-            settings.finds.plays = true;
+            settings.finds.plays = false;
             now.settings = settings.into();
         });
         rig.wait(0.5);
-        assert!(rig.has(row) && rig.says("2.4B plays"), "{scene}");
-        let mut rig = Rig::scene(
-            &Scene {
-                set: |settings| settings.finds.plays = true,
-                ..*SCENES.iter().find(|has| has.name == scene).unwrap()
-            },
-            NARROW,
-        );
-        rig.wait(0.5);
-        let short = rig.elements().into_iter().filter_map(|el| el.text);
-        assert!(
-            short.into_iter().any(|text| text.contains("2.4B")),
-            "{scene}"
-        );
+        assert!(!all_words(&mut rig).contains("2.4B"), "{scene}");
+        let mut rig = Rig::named(scene, NARROW);
+        assert!(all_words(&mut rig).contains("2.4B plays"), "{scene}");
     }
+}
+
+/// On an album it stands behind the artist, in a second line under the title.
+#[test]
+fn an_album_says_under_a_title_who_plays_it_and_how_often() {
+    let mut rig = Rig::named("album", WIDE);
+    let words = rig.elements().into_iter().filter_map(|el| el.text);
+    let line = words.into_iter().find(|text| text.contains("2.4B plays"));
+    let line = line.unwrap();
+    assert!(line.ends_with(" \u{b7} 2.4B plays"), "{line}");
+}
+
+/// A playlist says it too where its source does, as that of all the songs of an artist.
+#[test]
+fn a_playlist_says_how_often_its_songs_were_played() {
+    let mut rig = Rig::named("playlist", WIDE);
+    assert!(!all_words(&mut rig).contains("51M plays"));
+    rig.engine.change(|now| {
+        for page in Arc::make_mut(&mut now.pages).values_mut() {
+            if let sung_model::Loadable::Ready(PageBody::Playlist(list)) = Arc::make_mut(page)
+                && let Some(first) = list.tracks.first()
+            {
+                list.plays = Arc::new([(first.id.clone(), "51M plays".into())].into());
+            }
+        }
+    });
+    rig.wait(0.5);
+    assert!(all_words(&mut rig).contains("51M plays"));
+}
+
+/// How many listen to an artist stands under the name, over the photo.
+#[test]
+fn how_many_listen_stands_under_the_name_of_an_artist() {
+    let mut rig = Rig::named("artist", WIDE);
+    assert!(all_words(&mut rig).contains("214M monthly audience"));
 }
 
 /// The page of an artist has the first of the songs people play, and an arrow to all of them.
 #[test]
 fn an_arrow_leads_to_all_the_songs_people_play() {
     let mut rig = Rig::named("artist", WIDE);
-    assert!(told(&mut rig, "Show all of Popular"));
+    assert!(told(&mut rig, "Show all of Top songs"));
     rig.asked();
     rig.click("popular all");
     let all = sung_testkit::collection(sung_model::CollectionKind::OnlinePlaylist, 9).id;
     let asked = opened(&rig);
     assert!(asked.contains(&PageRequest::Collection(all)), "{asked:?}");
+}
+
+/// In a wide list it stands between the artist and the album.
+#[test]
+fn how_often_a_song_was_played_stands_right_after_the_artist() {
+    let mut rig = Rig::named("artist", WIDE);
+    let words = rig.elements().into_iter().filter_map(|el| el.text);
+    let words: Vec<String> = words.collect();
+    let at = words.iter().position(|text| text == "379M plays").unwrap();
+    let row = &words[at - 2..=at + 1];
+    let wanted = [
+        "Paper Satellites",
+        "Ines Fallow",
+        "379M plays",
+        "Paper Satellites",
+    ];
+    assert_eq!(row, wanted);
 }

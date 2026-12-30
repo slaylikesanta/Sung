@@ -181,6 +181,7 @@ pub(crate) fn show() -> Playlist {
                 .into(),
             notes: (0..18).map(note).collect(),
         })),
+        plays: Arc::default(),
         summary,
     }
 }

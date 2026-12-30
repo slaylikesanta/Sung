@@ -562,6 +562,7 @@ pub(crate) fn page(
         more: More::End,
         tracks: songs.into(),
         show: None,
+        plays: Arc::default(),
     }))
 }
 
