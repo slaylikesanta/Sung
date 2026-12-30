@@ -575,14 +575,30 @@ class Browse:
         return [song for song in tracks(page["tracks"]) if song["id"] != ask["name"]]
 
     def heard(self, ask):
-        """Puts a song into what the person has listened to at the site. The only thing that is
-        changed there."""
+        """Puts a song into what the person has listened to at the site."""
 
         def add(music):
             # The address for it comes with the song and is good for one time.
             return music.add_history_item(music.get_song(ask["name"])).status_code == 204
 
         return self.signed(ask, add)
+
+    def rate(self, ask):
+        """Likes songs at the site, or takes that back."""
+        rating = "LIKE" if ask["liked"] else "INDIFFERENT"
+
+        def rate(music):
+            for name in ask["names"]:
+                music.rate_song(name, rating)
+            return True
+
+        try:
+            return self.signed(ask, rate)
+        except Exception as error:
+            # This is all the site says to somebody whose visit is over.
+            if "HTTP 401" in str(error):
+                raise Unavailable("sign in again") from None
+            raise
 
     def loudness(self, ask):
         return loudness_of(self.music.get_song(ask["name"]))

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sung_model::{Edit, NoticeKind, PageRequest, Source, Track, View};
+use sung_model::{Edit, NoticeKind, PageRequest, Problem, Source, Track, View};
 use sung_store::SavedHome;
 
 use super::{Core, counted};
@@ -74,25 +74,58 @@ impl Core {
         self.pages.library_changed(library, songs, &self.store);
     }
 
-    /// Says so if songs that somebody likes no more stay among the liked ones, because they are
-    /// liked in the account as well.
-    pub(super) fn say_what_stays(&mut self, edit: &Edit) {
-        let songs: &[Arc<Track>] = match edit {
-            Edit::Like(song, false) => std::slice::from_ref(song),
-            Edit::LikeAll(songs, false) => songs,
-            _ => return,
-        };
-        let mut stay = songs.iter().filter(|song| self.account.likes(&song.id));
-        let Some(first) = stay.next() else {
+    /// Tells the account what somebody likes here, or likes no more.
+    pub(super) fn like_in_account(&mut self, edit: &Edit) {
+        match edit {
+            Edit::Like(song, liked) => self.rate(std::slice::from_ref(song), *liked),
+            Edit::LikeAll(songs, liked) => self.rate(songs, *liked),
+            _ => {}
+        }
+    }
+
+    /// The same of songs, of which the account hears only about those of YouTube. It is shown as if
+    /// it was done already.
+    pub(super) fn rate(&mut self, songs: &[Arc<Track>], liked: bool) {
+        if self.cookies.since().is_none() {
+            return;
+        }
+        let theirs = songs.iter().filter(|song| song.source == Source::YouTube);
+        if self.account.rates(theirs, liked) {
+            self.show_library();
+            self.rate_next();
+        }
+    }
+
+    fn rate_next(&mut self) {
+        if let Some((songs, liked)) = self.account.next_rating() {
+            let ticket = self.pages.rate(&songs, liked);
+            self.account.rating(ticket);
+        }
+    }
+
+    /// Takes what the account says to the likes it was told of last.
+    pub(super) fn rated(&mut self, answer: Result<(), Problem>) {
+        let Some((songs, liked)) = self.account.rated(answer.is_ok()) else {
             return;
         };
-        let text = match stay.count() {
-            0 => format!("“{}” is liked on YouTube. Remove it there", first.title),
-            others => format!(
-                "{} are liked on YouTube. Remove them there",
-                counted(others + 1)
-            ),
-        };
-        self.notices.say(NoticeKind::Problem, text);
+        if let Err(problem) = answer {
+            self.show_library();
+            let what = match &*songs {
+                [song] => format!("“{}”", song.title),
+                songs => counted(songs.len()),
+            };
+            let what = if liked {
+                format!("{what} could not be liked on YouTube")
+            } else {
+                format!("{what} could not be removed from your likes on YouTube")
+            };
+            let text = match problem {
+                Problem::SignIn => format!("{what}. Sign in again, in Settings"),
+                _ => what,
+            };
+            self.notices.say(NoticeKind::Problem, text);
+        }
+        self.rate_next();
+        self.look_at_account();
     }
 }

@@ -361,16 +361,26 @@ fn what_is_in_an_account_is_in_the_library_until_one_signs_out() {
     });
     rig.send(Command::PlayCollection { id, shuffle: false });
     rig.until(|now| now.queue.items.len() == 251);
-    // Nothing changes there, and that is said.
+    // Whatever is liked here or no longer is so there as well, and stands here only once.
     rig.send(Command::Edit(Edit::Like(song, false)));
+    let now = rig.until(|now| liked(now) == 250);
+    assert_eq!(&*now.library.liked[1].id.0, "tone-l1");
+    let new = vec![track("tone-l1"), track("tone-new")];
+    rig.send(Command::Edit(Edit::LikeAll(new, true)));
+    rig.until(|now| liked(now) == 251);
+    let told = rig.home.join("modules/likes");
+    let wanted = "tone-l0 INDIFFERENT\ntone-new LIKE\n";
+    rig.until(|_| fs::read_to_string(&told).is_ok_and(|told| told == wanted));
+    // What the account does not take is said, and the song stays liked here.
+    rig.send(Command::Edit(Edit::Like(track("tone-refused"), true)));
     let now = rig.until(|now| {
-        texts(now)
-            .iter()
-            .any(|text| text.contains("liked on YouTube"))
+        let words = "“Tone-refused” could not be liked on YouTube. Sign in again, in Settings";
+        texts(now).contains(&words)
     });
-    assert_eq!(liked(&now), 251);
+    assert_eq!(&*now.library.liked[0].id.0, "tone-refused");
     rig.send(Command::ForgetCookies);
-    let now = rig.until(|now| liked(now) == 1);
+    // Those liked here stay.
+    let now = rig.until(|now| liked(now) == 4);
     assert!(now.library.online.is_empty());
 }
 

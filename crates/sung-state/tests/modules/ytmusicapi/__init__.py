@@ -142,6 +142,16 @@ class YTMusic:
         offers = [{"loudnessDb": -3.0}] if name.startswith("said") else []
         return {"name": name, "streamingData": {"adaptiveFormats": offers}}
 
+    def rate_song(self, name, rating):
+        assert self.is_signed
+        place = os.environ["PYTHONPATH"]
+        while os.path.exists(os.path.join(place, "hold-likes")):
+            time.sleep(0.01)
+        if name.startswith("tone-refused"):
+            raise YTMusicServerError("Server returned HTTP 401: Unauthorized.")
+        with open(os.path.join(place, "likes"), "a") as file:
+            file.write(f"{name} {rating}\n")
+
     def add_history_item(self, song):
         assert self.is_signed
         with open(os.path.join(os.environ["PYTHONPATH"], "history"), "a") as file:

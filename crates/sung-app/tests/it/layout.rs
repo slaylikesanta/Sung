@@ -16,6 +16,7 @@ fn every(mut check: impl FnMut(&Layout, Open)) {
                     side_width: [0, 320 + width % 321, 1000, 300][usize::from(bits >> 5)],
                     folded: on(3),
                     full: on(4),
+                    wide_rail: true,
                 };
                 check(&Layout::new(f32::from(width), height, open), open);
             }

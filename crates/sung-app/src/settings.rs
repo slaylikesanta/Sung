@@ -97,6 +97,7 @@ pub(crate) fn titles(app: &App) -> Vec<&'static str> {
         sizing::NAME,
         "Colour",
         "Compact rows",
+        "Wide sidebar",
         "High contrast",
         "Reduce motion",
         crate::lifting::NAME,
@@ -345,6 +346,13 @@ fn appearance(app: &App, room: f32) -> Group {
         sizing::row_of(app),
         crate::colour::setting(app),
         toggle(app, "Compact rows", None, now.compact, Setting::Compact),
+        toggle(
+            app,
+            "Wide sidebar",
+            Some("Names and playlists beside the icons, in a wide window"),
+            now.wide_rail,
+            Setting::WideRail,
+        ),
         toggle_under(
             app,
             "High contrast",

@@ -226,6 +226,15 @@ impl Pages {
         (number, ticket)
     }
 
+    /// See [`Catalog::rate`]. [`Message::Rated`] follows.
+    pub(crate) fn rate(&self, songs: &[Arc<Track>], liked: bool) -> Option<Ticket> {
+        let inbox = self.inbox.clone();
+        let songs: Vec<&str> = songs.iter().map(|song| &*song.remote).collect();
+        self.catalog.rate(&songs, liked, move |answer| {
+            let _ = inbox.send(Message::Rated(answer.map_err(Problem::from)));
+        })
+    }
+
     /// See [`Catalog::heard`].
     pub(crate) fn heard(&self, video: &str) -> Option<Ticket> {
         self.catalog.heard(video)

@@ -1237,6 +1237,7 @@ impl App {
                 // Four rows of glass at once are the most there can be.
                 folded: self.folded || self.chosen.is_some(),
                 full: self.full.is_some(),
+                wide_rail: self.now.settings.wide_rail,
             },
         )
         .beneath(self.lights.get())

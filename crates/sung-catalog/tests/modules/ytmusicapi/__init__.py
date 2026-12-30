@@ -94,6 +94,11 @@ class YTMusic:
             raise KeyError("accountName")
         return {"accountName": "Someone"}
 
+    def rate_song(self, name, rating):
+        if "SID=good" not in self.cookie:
+            raise Exception("Server returned HTTP 401: Unauthorized.")
+        assert rating in ("LIKE", "INDIFFERENT"), rating
+
     def get_library_playlists(self, limit):
         # As the site does it when a visit is over: no error, and nothing there.
         if "SID=good" not in self.cookie:

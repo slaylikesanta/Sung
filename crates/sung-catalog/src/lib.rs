@@ -576,6 +576,21 @@ impl Catalog {
         (!cookies.is_null()).then(ask)
     }
 
+    /// Likes songs in the account of the person who is signed in, or takes that back. `None` if
+    /// nobody is.
+    pub fn rate(
+        &self,
+        videos: &[&str],
+        liked: bool,
+        done: impl FnOnce(Result<(), Error>) + Send + 'static,
+    ) -> Option<Ticket> {
+        let cookies = self.signed();
+        let question = json!({"op": "rate", "names": videos, "liked": liked, "cookies": cookies});
+        let done = |answer: Result<Value, Error>| done(answer.map(|_| ()));
+        let ask = || self.helpers.browse.ask(question, PAGE, done).into();
+        (!cookies.is_null()).then(ask)
+    }
+
     /// Videos that some words find, some 20. The site alone is asked, because the helper does not
     /// say which is the one that was made for a song.
     pub fn videos(

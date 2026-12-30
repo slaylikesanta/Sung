@@ -425,6 +425,26 @@ fn what_is_new_under_an_album_is_for_who_is_signed_in() {
     );
 }
 
+/// A like goes to the account of who is signed in, and it is said when their visit is over.
+#[test]
+fn likes_go_to_the_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = open(dir.path(), modules());
+    assert!(catalog.rate(&["song0000001"], true, |_| {}).is_none());
+    let file = dir.path().join("cookies.txt");
+    for (word, wanted) in [("good", Ok(())), ("ended", Err(Error::SignIn))] {
+        let line = format!(".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\t{word}\n");
+        std::fs::write(&file, line).unwrap();
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(word.len() as u64);
+        catalog.use_cookies(Some((file.clone(), at)));
+        for liked in [true, false] {
+            let songs = ["song0000001", "song0000002"];
+            let said = wait(|done| catalog.rate(&songs, liked, done).unwrap());
+            assert_eq!(said, wanted, "{word}");
+        }
+    }
+}
+
 /// Whoever has a home directory with such a name does not get in, but has music.
 #[test]
 fn cookies_in_a_place_without_a_proper_name_are_left_out() {

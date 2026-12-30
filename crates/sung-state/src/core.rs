@@ -105,6 +105,8 @@ pub(crate) enum Message {
     Page(u64, pages::Answer),
     /// The song a link led to.
     Song(u64, Result<Arc<Track>, sung_catalog::Error>),
+    /// Whether the account at YouTube took the likes it was told of.
+    Rated(Result<(), Problem>),
     /// The answer to a question about the library.
     Fact(u64, Box<Result<Fact, Problem>>),
     /// What came of an errand.
@@ -399,6 +401,7 @@ impl Core {
             Message::Listens(event) => self.listens.told(event, &self.store),
             Message::Page(number, answer) => self.page(number, answer),
             Message::Song(number, answer) => self.linked(number, answer),
+            Message::Rated(answer) => self.rated(answer),
             Message::Fact(number, answer) => self.fact(number, *answer),
             Message::Errand(done) => self.errand(done),
             Message::Renewed(done) => self.renewed(done),

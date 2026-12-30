@@ -239,6 +239,7 @@ fn the_pane_of_the_queue_takes_songs_to_its_end() {
 #[test]
 fn the_rail_takes_songs() {
     let mut rig = Rig::named("songs", Screen::new(1800.0, 1000.0));
+    rig.widen_rail();
     rig.engine.change(|now| {
         let library = Arc::make_mut(&mut now.library);
         let album = collection(CollectionKind::Album, 2);

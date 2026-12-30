@@ -182,6 +182,8 @@ pub struct Settings {
     /// Play the song itself in place of the music video of it, where the account at the site tells
     /// which that is, and show the cover of the album in place of a picture out of a video.
     pub album_covers: bool,
+    /// Show names and playlists in the rail where the window is wide enough for them.
+    pub wide_rail: bool,
     /// Show the sound around the cover on the page of what plays, and the cover cut to a shape.
     pub visualiser: bool,
     /// Say what plays in a notification of the desktop when the song changes.
@@ -256,6 +258,7 @@ impl Default for Settings {
             home_hidden: Arc::default(),
             moving_covers: true,
             album_covers: true,
+            wide_rail: false,
             visualiser: false,
             notifications: false,
             autoplay: true,
@@ -322,6 +325,8 @@ pub enum Setting {
     MovingCovers(bool),
     /// See [`Settings::album_covers`].
     AlbumCovers(bool),
+    /// See [`Settings::wide_rail`].
+    WideRail(bool),
     /// See [`Settings::visualiser`].
     Visualiser(bool),
     /// See [`Settings::notifications`].
@@ -495,6 +500,7 @@ impl Settings {
             }
             Setting::MovingCovers(value) => self.moving_covers = value,
             Setting::AlbumCovers(value) => self.album_covers = value,
+            Setting::WideRail(value) => self.wide_rail = value,
             Setting::Visualiser(value) => self.visualiser = value,
             Setting::Notifications(value) => self.notifications = value,
             Setting::Autoplay(value) => self.autoplay = value,

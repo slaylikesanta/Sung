@@ -359,7 +359,7 @@ fn what_the_desktop_decides_is_said_and_cannot_be_changed() {
 #[test]
 fn every_switch_asks_for_its_setting_and_shows_it() {
     type Make = fn(bool) -> Setting;
-    let switches: [(&str, Make); 40] = [
+    let switches: [(&str, Make); 41] = [
         ("Compact rows", Setting::Compact),
         ("High contrast", Setting::HighContrast),
         ("Bold text", |on| Setting::Stage(Staged::BoldText(on))),
@@ -384,6 +384,7 @@ fn every_switch_asks_for_its_setting_and_shows_it() {
         }),
         ("Moving covers", Setting::MovingCovers),
         ("Songs in place of music videos", Setting::AlbumCovers),
+        ("Wide sidebar", Setting::WideRail),
         ("Even loudness", Setting::EvenLoudness),
         ("Blend by ear", |on| Setting::Sound(Shape::ByEar(on))),
         ("Keep playing", Setting::Autoplay),

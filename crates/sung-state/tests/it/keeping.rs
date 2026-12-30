@@ -346,6 +346,7 @@ fn all_chosen() -> Settings {
         home_hidden: titles("Mixes"),
         moving_covers: false,
         album_covers: false,
+        wide_rail: true,
         visualiser: true,
         notifications: true,
         autoplay: false,

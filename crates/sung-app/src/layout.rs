@@ -26,7 +26,7 @@ impl Span {
 /// What is open, as far as it takes room.
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "five independent questions with a yes or a no"
+    reason = "six independent questions with a yes or a no"
 )]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Open {
@@ -43,6 +43,8 @@ pub struct Open {
     /// The now playing page covers the panes and the navigation, so the player bar, where that
     /// page has one, has the whole window to stand in.
     pub full: bool,
+    /// The rail may show names and playlists. See [`Settings::wide_rail`].
+    pub wide_rail: bool,
 }
 
 /// The window, laid out.
@@ -102,7 +104,7 @@ impl Layout {
         let fits = |taken: f32| width - taken - beside - gutter >= metrics::MAIN_LEAST;
         let rail = match class {
             WindowClass::Compact => 0.0,
-            WindowClass::ExtraLarge => metrics::RAIL_OPEN,
+            WindowClass::ExtraLarge if open.wide_rail => metrics::RAIL_OPEN,
             _ => metrics::RAIL,
         };
         let list = open.list

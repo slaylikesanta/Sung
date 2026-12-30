@@ -117,7 +117,7 @@ impl Core {
         let Some(edit) = self.edit_server(edit) else {
             return;
         };
-        self.say_what_stays(&edit);
+        self.like_in_account(&edit);
         match edit {
             Edit::DeletePlaylist(id) => {
                 let mut playlists = self.view.library.playlists.iter();
@@ -242,7 +242,11 @@ impl Core {
             Change::Playlist(id) => self.store.undelete(id),
             Change::Edit(id, version) => self.store.take_back(id, version),
             Change::Smart(before) => self.store.restore_smart(before),
-            Change::Unliked(songs) => self.store.like_again(songs),
+            Change::Unliked(songs) => {
+                let tracks: Vec<_> = songs.iter().map(|(song, _)| Arc::clone(song)).collect();
+                self.rate(&tracks, true);
+                self.store.like_again(songs);
+            }
             Change::Avoided(what) => self.avoid(what, false),
             Change::Files(ids) => self.store.hide_files(ids, false),
             Change::Tone(OwnTone { name, tone }) => {

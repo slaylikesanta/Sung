@@ -120,6 +120,11 @@ fn a_menu_does_what_dragging_does() {
 #[test]
 fn what_is_kept_in_the_rail_stands_there_once_and_goes_by_its_menu() {
     let mut rig = Rig::new(State::Filed, OPEN);
+    assert!(
+        !rig.has("pinned album2"),
+        "the rail is narrow unless that is changed"
+    );
+    rig.widen_rail();
     assert!(rig.has("pinned album2") && rig.has("pinned folder 2"));
     assert!(rig.has("pinned playlist4"), "it is in an open folder");
     assert!(!rig.has("pinned playlist2"), "it is in a closed one");
@@ -147,6 +152,7 @@ fn what_is_kept_in_the_rail_stands_there_once_and_goes_by_its_menu() {
 #[test]
 fn the_rail_has_an_end() {
     let mut rig = Rig::new(State::Filed, OPEN);
+    rig.widen_rail();
     rig.engine.change(|now| {
         let library: &mut Library = Arc::make_mut(&mut now.library);
         library.playlists = (0..200)

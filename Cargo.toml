@@ -163,6 +163,14 @@ opt-level = 2
 debug = false
 debug-assertions = false
 
+# For listening while one works on it: `cargo run --profile play`. While a window is hidden, the
+# numbers of its elements may no longer fit (`enter_node_prefix` of `rune-runtime`), and the check for
+# that ends the program. Without the checks, as in a release build, the elements are only made anew.
+# The crates of Rune have to agree on this, so it cannot be left to one of them.
+[profile.play]
+inherits = "dev"
+debug-assertions = false
+
 [profile.release]
 opt-level = 3
 # One piece of all crates takes no longer to build than the four that were made before, and what is

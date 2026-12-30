@@ -102,6 +102,14 @@ impl Rig {
         rig
     }
 
+    /// Has the rail show names and playlists where there is room.
+    pub(crate) fn widen_rail(&mut self) {
+        self.engine.change(|now| {
+            std::sync::Arc::make_mut(&mut now.settings).apply(sung_model::Setting::WideRail(true));
+        });
+        self.wait(0.8);
+    }
+
     /// The window as a Mac shows it, with its own three buttons on the content.
     #[cfg(target_os = "macos")]
     pub(crate) fn on_a_mac(screen: Screen) -> Self {
