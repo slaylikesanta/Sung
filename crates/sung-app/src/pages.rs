@@ -1396,6 +1396,12 @@ fn artist(
     let Some(photo) = photo.filter(|photo| photo.error().is_none()) else {
         return page(app, body);
     };
+    // The site cuts its photos so that the face is in the upper part, and shows them from there.
+    let from = if sung_model::Source::of(&person.summary.id.id) == sung_model::Source::YouTube {
+        rune::Align::Start
+    } else {
+        rune::Align::Center
+    };
     // The photo says nothing the name in it does not, so it is not read out as a picture. White
     // stands on it, in a light window too, before it is there.
     let picture = el()
@@ -1405,6 +1411,7 @@ fn artist(
         .h_full()
         .fill(Theme::neutral(true, false).surface_container_high)
         .pixels_fit(photo.pixels(), rune::SurfaceFit::Fill)
+        .surface_anchor(rune::Align::Center, from)
         .a11y_hidden();
     let shade = photo_shade().key("photo shade");
     let [picture, shade] = match app.nav.visit().and_then(|visit| visit.cover.as_ref()) {

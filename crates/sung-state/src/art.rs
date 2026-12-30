@@ -322,7 +322,32 @@ fn sized(url: &str, pixels: u32) -> String {
         Some((plain, options)) if !options.contains('/') => plain,
         _ => url,
     };
+    if let Some(wide) = url
+        .get(plain.len() + 1..)
+        .and_then(|options| cut(options, width))
+    {
+        return format!("{plain}={wide}");
+    }
     format!("{plain}=w{width}-h{width}-l90-rj")
+}
+
+/// The options of a picture that is cut to a shape other than a square, as in
+/// `w1000-h416-p-l90-rj`, for one whose shorter side is `short`. The site has the photo of an
+/// artist cut around the face, and what follows the size says where: without it comes the whole
+/// photo, of which the middle is seldom the face. `None` for any other options.
+fn cut(options: &str, short: u32) -> Option<String> {
+    /// The most of the longer side: twice what a wide window has room for.
+    const LONGEST: f64 = 2400.0;
+    let mut parts = options.splitn(3, '-');
+    let wide: u32 = parts.next()?.strip_prefix('w')?.parse().ok()?;
+    let high: u32 = parts.next()?.strip_prefix('h')?.parse().ok()?;
+    let how = parts.next()?;
+    if wide == high || wide == 0 || high == 0 {
+        return None;
+    }
+    let [wide, high] = [wide, high].map(f64::from);
+    let by = (f64::from(short) / wide.min(high)).min(LONGEST / wide.max(high));
+    Some(format!("w{:.0}-h{:.0}-{how}", wide * by, high * by))
 }
 
 /// What follows the size in `600x600bb.jpg`, if it is a square.
@@ -352,6 +377,22 @@ mod tests {
             assert_eq!(sized(url, 200), want);
         }
         assert!(sized("https://yt3.ggpht.com/abc=s88", 9000).ends_with("abc=w1200-h1200-l90-rj"));
+    }
+
+    /// The photo of an artist is cut around the face by the site, which another size keeps.
+    #[test]
+    fn a_picture_that_is_cut_keeps_its_shape_and_how_it_is_cut() {
+        let place = "https://lh3.googleusercontent.com/abc";
+        for (options, pixels, want) in [
+            ("w1000-h416-p-l90-rj", 2400, "w2400-h998-p-l90-rj"),
+            ("w1000-h416-p-l90-rj", 200, "w543-h226-p-l90-rj"),
+            ("w902-h375-l90-rj-dcsAb", 200, "w544-h226-l90-rj-dcsAb"),
+            ("w0-h416-p", 200, "w226-h226-l90-rj"),
+            ("w60-h60-p-l90-rj", 200, "w226-h226-l90-rj"),
+        ] {
+            let url = format!("{place}={options}");
+            assert_eq!(sized(&url, pixels), format!("{place}={want}"));
+        }
     }
 
     #[test]
