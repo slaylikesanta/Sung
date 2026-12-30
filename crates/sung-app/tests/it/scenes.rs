@@ -176,8 +176,8 @@ const LIBRARY: Step = Ctrl('3');
 /// In the library the albums are the third of its lists.
 const ALBUMS: Step = Click(&["library tabs/2"]);
 const INSIDE: Step = Click(&["menu inside"]);
-/// Opens the rail, or a folder where there is none.
-const RAIL: Step = Click(&["rail menu", "folder 1"]);
+/// Opens a folder.
+const FOLDER: Step = Click(&["folder 1"]);
 /// The menu of the library, in whichever pane that is.
 const MORE: Step = Click(&["library more", "list more"]);
 /// A podcast that is followed, on Home.
@@ -471,7 +471,7 @@ pub(crate) const SCENES: &[Scene] = &[
             Wait(0.6),
         ],
     ),
-    scene("filed", State::Filed, &[Ctrl('3'), RAIL]),
+    scene("filed", State::Filed, &[Ctrl('3'), FOLDER]),
     scene("folder-menu", State::Filed, &[Ctrl('3'), Menu("folder 1")]),
     scene(
         "folder-group-menu",

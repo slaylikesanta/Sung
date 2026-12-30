@@ -404,7 +404,6 @@ pub struct App {
     /// Whether the songs tab shows what was played instead of what is liked.
     pub(crate) played: bool,
     pub(crate) search: Search,
-    pub(crate) rail: Option<bool>,
     pub(crate) side: Option<Side>,
     pub(crate) full: Option<Face>,
     /// The list on that page that was put in place, see [`Self::follow_pane`].
@@ -620,7 +619,6 @@ impl App {
             tab: Tab::default(),
             played: false,
             search: Search::default(),
-            rail: None,
             side: None,
             full: None,
             paned: None,
@@ -1238,7 +1236,6 @@ impl App {
                 player: self.now.player.track.is_some(),
                 // Four rows of glass at once are the most there can be.
                 folded: self.folded || self.chosen.is_some(),
-                rail: self.rail,
                 full: self.full.is_some(),
             },
         )

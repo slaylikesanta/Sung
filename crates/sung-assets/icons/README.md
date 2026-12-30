@@ -50,8 +50,6 @@ Lucide 1.87.0 (<https://github.com/lucide-icons/lucide>, tag `1.87.0`), ISC, see
 | `link` | `link` |
 | `look` | `eye` |
 | `lyrics` | `mic-vocal` |
-| `menu_open` | `panel-left-close` |
-| `menu` | `panel-left-open` |
 | `mini` | `picture-in-picture-2` |
 | `minus` | `minus` |
 | `moon` | `moon` |

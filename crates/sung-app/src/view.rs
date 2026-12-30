@@ -1,10 +1,10 @@
 //! The window: the rail, the panes, and what floats over them.
 
-use rune::{Color, Cx, El, HelpLook, Tx, col, el, row};
+use rune::{Color, Cx, El, HelpLook, Tx, col, el};
 use rusty_glass::{Edge, Env, scroll_edge};
-use sung_assets::{MENU, MENU_OPEN, SETTINGS};
+use sung_assets::SETTINGS;
 use sung_theme::{Theme, metrics, motion, shape, space, type_scale};
-use sung_ui::{IconButton, rail_item, rail_marker, weighed};
+use sung_ui::{rail_item, rail_marker, weighed};
 
 use crate::App;
 use crate::app::Side;
@@ -405,27 +405,12 @@ fn deck(app: &App, layout: &Layout) -> El {
         .child(page)
 }
 
-/// The rail: Home, Search and Library, and Settings at its foot. Open, it lists the playlists.
+/// The rail: Home, Search and Library, and Settings at its foot. In a window with room for it, it is
+/// open and lists the playlists.
 #[expect(clippy::cast_precision_loss, reason = "a handful of places")]
 fn rail(app: &App, layout: &Layout) -> El {
     let t = &app.theme();
     let open = layout.rail > metrics::RAIL;
-    let (sign, label) = if open {
-        (&MENU_OPEN, "Close the navigation")
-    } else {
-        (&MENU, "Open the navigation")
-    };
-    let menu = IconButton::new(t, "rail menu", sign, label)
-        .build()
-        .on_press(move |app: &mut App| {
-            app.rail = Some(!open);
-            let Layout { width, height, .. } = app.layout.get();
-            if !open && app.lay_out(width, height).rail <= metrics::RAIL {
-                // There is no room for both, and this was asked for last.
-                app.side = None;
-            }
-        });
-    let inset = (metrics::RAIL - metrics::TARGET) * 0.5;
     let settings = app.nav.page().is_of_settings();
     let places = col()
         .w_full()
@@ -439,21 +424,14 @@ fn rail(app: &App, layout: &Layout) -> El {
                 .on_press(move |app: &mut App, tx: &mut Tx| app.go(to, tx));
             arrives(app, to, item)
         }));
-    // Where the chosen item begins: under the button on top, or at the foot.
     // The window's own buttons stand over the first one.
-    let above = if layout.lights > 0.0 {
-        metrics::LIGHTS_FOOT
-    } else {
-        space::S
-    };
+    let above = layout.foot + space::S;
+    // Where the chosen item begins: among the others on top, or at the foot.
     let marked = if settings {
         layout.height - space::S - metrics::RAIL_ITEM
     } else {
         let before = Destination::ALL.iter().position(|to| *to == app.nav.at());
-        above
-            + metrics::TARGET
-            + space::XS
-            + before.unwrap_or(0) as f32 * (metrics::RAIL_ITEM + space::XS)
+        above + before.unwrap_or(0) as f32 * (metrics::RAIL_ITEM + space::XS)
     };
     let foot = rail_item(t, "rail Settings", &SETTINGS, "Settings", settings, open)
         .on_press(|app: &mut App, tx: &mut Tx| app.open(Page::Settings, tx));
@@ -468,7 +446,6 @@ fn rail(app: &App, layout: &Layout) -> El {
         .role("navigation")
         .label("Navigation")
         .child(rail_marker(t, marked, layout.rail, open))
-        .child(row().key("rail head").w_full().px(inset).pb(space::XS).child(menu))
         .child(places.key("rail places"))
         .child(if open {
             crate::filing::rail(app)

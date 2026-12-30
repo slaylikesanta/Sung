@@ -113,10 +113,6 @@ glyphs! {
     LOOK = "look",
     /// Lyrics.
     LYRICS = "lyrics",
-    /// Open the navigation.
-    MENU = "menu",
-    /// Close the navigation.
-    MENU_OPEN = "menu_open",
     /// Mini player.
     MINI = "mini",
     /// More actions.

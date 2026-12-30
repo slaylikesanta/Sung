@@ -267,20 +267,6 @@ fn ten_thousand_songs_are_a_few_dozen_elements() {
     assert!(far.max().unwrap() > 1000);
 }
 
-#[test]
-fn an_open_rail_and_a_queue_make_room_for_each_other() {
-    let mut rig = Rig::new(State::Playing, Screen::new(900.0, 700.0));
-    rig.click("rail menu");
-    rig.wait(0.6);
-    assert!(rig.has("rail lists"));
-    rig.ctrl(rune::Key::Command('l'));
-    rig.wait(0.6);
-    assert!(rig.has("side") && !rig.has("rail lists"));
-    rig.click("rail menu");
-    rig.wait(0.6);
-    assert!(!rig.has("side") && rig.has("rail lists"));
-}
-
 /// A song carried far, so that its old place is out of sight: no row jumps when it is let go, nor
 /// when the engine says where it is.
 #[test]

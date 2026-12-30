@@ -6,8 +6,12 @@ use rune::Key;
 use sung_model::{CollectionKind, Command, Edit, FolderEdit, Library};
 use sung_testkit::{State, collection};
 
-use crate::rig::{NARROW, Rig, WIDE};
+use crate::rig::{NARROW, Rig, Screen, WIDE};
+
 use crate::scenes::{Step, act};
+
+/// Wide enough that the rail is open.
+const OPEN: Screen = Screen::new(1800.0, 1000.0);
 
 fn edit(edit: FolderEdit) -> Command {
     Command::Edit(Edit::Folder(edit))
@@ -115,7 +119,7 @@ fn a_menu_does_what_dragging_does() {
 
 #[test]
 fn what_is_kept_in_the_rail_stands_there_once_and_goes_by_its_menu() {
-    let mut rig = Rig::named("filed", WIDE);
+    let mut rig = Rig::new(State::Filed, OPEN);
     assert!(rig.has("pinned album2") && rig.has("pinned folder 2"));
     assert!(rig.has("pinned playlist4"), "it is in an open folder");
     assert!(!rig.has("pinned playlist2"), "it is in a closed one");
@@ -142,7 +146,7 @@ fn what_is_kept_in_the_rail_stands_there_once_and_goes_by_its_menu() {
 /// However many there are, the rail stays as short as it was.
 #[test]
 fn the_rail_has_an_end() {
-    let mut rig = Rig::named("filed", WIDE);
+    let mut rig = Rig::new(State::Filed, OPEN);
     rig.engine.change(|now| {
         let library: &mut Library = Arc::make_mut(&mut now.library);
         library.playlists = (0..200)

@@ -146,7 +146,7 @@ fn main() -> std::process::ExitCode {
     );
     app.begun(first.as_ref());
     scripts.wait();
-    let ran = sung_app::window(app).try_run();
+    let ran = sung_app::on_screen(app).try_run();
     // Only reached without a screen, or when the connection to it is lost.
     save();
     match ran {

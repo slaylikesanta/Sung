@@ -135,4 +135,4 @@ pub use sung_desktop::Board;
 pub use sung_state::{Place, Sight};
 #[cfg(target_os = "linux")]
 pub use waking::read_ahead;
-pub use window::{Bell, ID, TITLE, mini_window, run, spec, window};
+pub use window::{Bell, ID, TITLE, mini_window, on_screen, run, spec, window};

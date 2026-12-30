@@ -99,9 +99,14 @@ fn fulfil(window: &AppHandle<App>, wish: Wish) {
 
 /// Opens the window over `engine` and returns when it is closed.
 pub fn run(engine: Box<dyn Engine>, bell: Bell) {
-    let mut app = App::new(engine, bell);
+    on_screen(App::new(engine, bell)).run();
+}
+
+/// The window as a person gets it. On macOS its own buttons stand on the content, which makes room
+/// for them.
+pub fn on_screen(mut app: App) -> rune::App<App> {
     app.immersive = cfg!(target_os = "macos");
-    window(app).run();
+    window(app)
 }
 
 /// The window over a state, not opened yet: for [`run`], and for drawing it without a screen.

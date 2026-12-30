@@ -806,35 +806,6 @@ fn a_line_is_as_high_when_it_is_sung() {
 }
 
 #[test]
-fn the_rail_opens_with_the_panes_and_its_old_names_are_gone_first() {
-    let mut rig = Rig::new(State::Playing, WIDE);
-    rig.click("rail menu");
-    let mut between = 0;
-    for _ in 0..40 {
-        let rail = rig.find("rail").rect[2];
-        let main = rig.find("main").rect[0];
-        assert!(
-            (rail - main).abs() < 1.0,
-            "the rail ends at {rail}, the page begins at {main}"
-        );
-        // The chosen item stays inside the rail.
-        assert!(rig.find("rail Home").rect[2] <= rail + 1.0);
-        let share = |rig: &mut Rig, key: &str| all(rig, key).first().map_or(0.0, |el| el.opacity);
-        let (old, new) = (
-            share(&mut rig, "rail Home/below"),
-            share(&mut rig, "rail Home/beside"),
-        );
-        assert!(
-            old.min(new) < 0.3,
-            "{old} of one name and {new} of the other"
-        );
-        between += usize::from((0.1..0.9).contains(&new));
-        rig.wait(FRAME);
-    }
-    assert!(between >= 2, "the new name is a cut");
-}
-
-#[test]
 fn the_words_give_way_to_the_queue_in_an_open_pane() {
     let mut rig = Rig::named("queue", WIDE);
     let pane = rig.find("side").rect;

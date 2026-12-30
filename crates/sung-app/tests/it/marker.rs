@@ -26,17 +26,11 @@ fn marks(rig: &mut Rig, marker: &str, item: &str) -> Result<(), String> {
 #[test]
 fn the_pill_lies_under_the_chosen_item_wherever_that_is() {
     for screen in [WIDE, Screen::new(1800.0, 1000.0)] {
-        for open in [false, true] {
-            let mut rig = Rig::new(State::Playing, screen);
-            if open {
-                rig.click("rail menu");
-                rig.wait(1.0);
-            }
-            for item in ["rail Library", "rail Settings", "rail Search", "rail Home"] {
-                rig.click(item);
-                rig.wait(1.0);
-                marks(&mut rig, "rail marker", item).unwrap();
-            }
+        let mut rig = Rig::new(State::Playing, screen);
+        for item in ["rail Library", "rail Settings", "rail Search", "rail Home"] {
+            rig.click(item);
+            rig.wait(1.0);
+            marks(&mut rig, "rail marker", item).unwrap();
         }
     }
     let mut rig = Rig::new(State::Playing, NARROW);

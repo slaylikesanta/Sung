@@ -8,19 +8,16 @@ fn every(mut check: impl FnMut(&Layout, Open)) {
         for height in [480.0, 640.0, 800.0] {
             for bits in 0_u8..128 {
                 let on = |bit: u8| yes[usize::from(bits >> bit & 1)];
-                for rail in [None, Some(false), Some(true)] {
-                    let open = Open {
-                        list: on(0),
-                        side: on(1),
-                        player: on(2),
-                        // Any width between the bounds, and some beyond them.
-                        side_width: [0, 320 + width % 321, 1000, 300][usize::from(bits >> 5)],
-                        folded: on(3),
-                        full: on(4),
-                        rail,
-                    };
-                    check(&Layout::new(f32::from(width), height, open), open);
-                }
+                let open = Open {
+                    list: on(0),
+                    side: on(1),
+                    player: on(2),
+                    // Any width between the bounds, and some beyond them.
+                    side_width: [0, 320 + width % 321, 1000, 300][usize::from(bits >> 5)],
+                    folded: on(3),
+                    full: on(4),
+                };
+                check(&Layout::new(f32::from(width), height, open), open);
             }
         }
     }
@@ -131,5 +128,31 @@ fn panes_of_a_compact_window_begin_under_its_own_buttons() {
         let under = bare.beneath(buttons);
         assert_eq!((under.top, under.gutter), (top, bare.gutter), "at {width}");
         assert_eq!(bare.beneath([0.0; 2]), bare, "at {width}");
+    }
+}
+
+/// Nothing that can be pressed lies under the window's own buttons, and what closes the now playing
+/// page stands right beside them.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_windows_own_buttons_cover_nothing() {
+    use crate::rig::{Rig, Screen};
+
+    let free = |rig: &mut Rig, name: &str| {
+        let [left, top, ..] = rig.find(name).rect;
+        assert!(left >= 70.0 || top >= 39.0, "{name} is at {left}, {top}");
+    };
+    for width in [420.0, 1000.0, 1800.0] {
+        let mut rig = Rig::on_a_mac(Screen::new(width, 800.0));
+        if width > 600.0 {
+            free(&mut rig, "rail Home");
+        }
+        rig.click("player song");
+        rig.wait(1.0);
+        free(&mut rig, "close page");
+        if width > 600.0 {
+            let left = rig.find("close page").rect[0];
+            assert!((74.0..90.0).contains(&left), "it is at {left}");
+        }
     }
 }

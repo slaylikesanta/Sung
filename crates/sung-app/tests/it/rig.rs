@@ -102,6 +102,24 @@ impl Rig {
         rig
     }
 
+    /// The window as a Mac shows it, with its own three buttons on the content.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn on_a_mac(screen: Screen) -> Self {
+        let engine = Fake::new(sung_testkit::snapshot(State::Playing));
+        let app = App::new(Box::new(engine.clone()), Bell::default());
+        let env = Env::new(screen.dark, screen.scale);
+        let runtime = sung_app::on_screen(app).headless_runtime(screen.size, env);
+        let mut rig = Self {
+            runtime,
+            engine,
+            held: (0.0, 0.0),
+        };
+        rig.runtime.core_mut().enable_motion_needs_cause();
+        rig.runtime.set_titlebar_inset(70.0);
+        rig.rest(0.5);
+        rig
+    }
+
     /// The mini player, over somebody who has done nothing else.
     pub(crate) fn mini(state: State, dark: bool) -> Self {
         let mut rig = Self::mini_opening(state, dark);

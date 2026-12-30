@@ -40,8 +40,6 @@ pub struct Open {
     pub player: bool,
     /// The compact navigation was folded by scrolling.
     pub folded: bool,
-    /// The rail was opened or closed by hand.
-    pub rail: Option<bool>,
     /// The now playing page covers the panes and the navigation, so the player bar, where that
     /// page has one, has the whole window to stand in.
     pub full: bool,
@@ -65,6 +63,8 @@ pub struct Layout {
     pub top: f32,
     /// Where the window's own buttons at its top left end, or 0 where none stand on the content.
     pub lights: f32,
+    /// Where they end below, or 0.
+    pub foot: f32,
     /// The list pane.
     pub list: Option<Span>,
     /// The main pane.
@@ -100,10 +100,9 @@ impl Layout {
             0.0
         };
         let fits = |taken: f32| width - taken - beside - gutter >= metrics::MAIN_LEAST;
-        let rail = match (compact, open.rail) {
-            (true, _) => 0.0,
-            (_, Some(true)) if fits(metrics::RAIL_OPEN) => metrics::RAIL_OPEN,
-            (_, None) if class == WindowClass::ExtraLarge => metrics::RAIL_OPEN,
+        let rail = match class {
+            WindowClass::Compact => 0.0,
+            WindowClass::ExtraLarge => metrics::RAIL_OPEN,
             _ => metrics::RAIL,
         };
         let list = open.list
@@ -184,6 +183,7 @@ impl Layout {
             gutter,
             top: gutter,
             lights: 0.0,
+            foot: 0.0,
             list,
             main,
             side,
@@ -198,9 +198,11 @@ impl Layout {
     /// The same with the window's own buttons on the content, which end at `right` and `foot`.
     #[must_use]
     pub fn beneath(mut self, [right, foot]: [f32; 2]) -> Self {
-        self.lights = right;
-        if right > 0.0 && self.compact() {
-            self.top = foot;
+        if right > 0.0 {
+            (self.lights, self.foot) = (right, foot);
+            if self.compact() {
+                self.top = foot;
+            }
         }
         self
     }

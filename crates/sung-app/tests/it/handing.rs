@@ -238,13 +238,12 @@ fn the_pane_of_the_queue_takes_songs_to_its_end() {
 /// The rail takes songs at its playlists, also at one that somebody keeps there, and at no album.
 #[test]
 fn the_rail_takes_songs() {
-    let mut rig = Rig::named("songs", WIDE);
+    let mut rig = Rig::named("songs", Screen::new(1800.0, 1000.0));
     rig.engine.change(|now| {
         let library = Arc::make_mut(&mut now.library);
         let album = collection(CollectionKind::Album, 2);
         library.rail = Arc::new([collection(CollectionKind::Playlist, 0), album]);
     });
-    rig.click("rail menu");
     rig.wait(1.0);
     let rows = songs(&mut rig);
     rig.asked();
