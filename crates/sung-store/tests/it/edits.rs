@@ -14,6 +14,7 @@ use crate::{next, next_library, open, song};
 
 pub(crate) fn group(kind: CollectionKind, id: &str) -> Collection {
     Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind,
             id: id.into(),

@@ -180,7 +180,8 @@ def collection(item):
     kind, name, title, detail = found
     if not name or not title:
         return None
-    return {"kind": kind, "id": name, "title": title, "detail": detail, "art": art(item)}
+    by = artists(item) if kind == "album" else []
+    return {"kind": kind, "id": name, "title": title, "detail": detail, "art": art(item), "by": by}
 
 
 def cookie_header(text):

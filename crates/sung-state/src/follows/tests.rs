@@ -12,6 +12,7 @@ const NOW: u64 = 1_798_239_600;
 
 fn group(kind: CollectionKind, id: &str, title: &str, detail: &str) -> Collection {
     Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind,
             id: id.into(),

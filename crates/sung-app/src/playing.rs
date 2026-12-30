@@ -10,14 +10,14 @@ use rune::{Edge, El, SurfaceFit, Tx, col, el, icon, row};
 use rusty_glass::Glass;
 use sung_assets::{CHEVRON, Glyph, MORE, NEXT, PAUSE, PLAY, PREVIOUS};
 use sung_model::{Command, Status, Track};
-use sung_theme::{Theme, glow, metrics, motion, shape, space, state, type_scale};
+use sung_theme::{Theme, glow, metrics, motion, shape, space, type_scale};
 use sung_ui::{line, loading_in};
 
 use crate::App;
 use crate::app::{At, Face, Overlay, SIDES, Side};
 use crate::layout::Layout;
 use crate::moving::Again;
-use crate::nav::Page;
+use crate::naming;
 use crate::parts::{COVER, Room, Slot, song_cover};
 use crate::player::{self, Buttons, seek};
 use crate::pulling::Pull;
@@ -418,6 +418,13 @@ fn faceless(holder: El) -> El {
     holder.transition(rune::Transition::none())
 }
 
+/// The artists of the song that is on, each of whom leads to their page.
+pub(crate) fn artists(t: &Theme, track: &Track, style: rune::TextStyle) -> El {
+    let words = track.artist_line();
+    let names = line(&*words, style, t.on_surface_variant);
+    naming::linked(t, names, &words, &track.artists, true, naming::alone)
+}
+
 /// The cover with the transport on it, and under it the title, the slider and the rest.
 fn column(app: &App, t: &Theme, track: &Arc<Track>, cover: f32) -> El {
     let page = Buttons { app, t, page: true };
@@ -441,32 +448,14 @@ fn column(app: &App, t: &Theme, track: &Arc<Track>, cover: f32) -> El {
     } else {
         ring::back(app, art.shadow(8.0, 24.0, rune::Color::BLACK.alpha(0.2)))
     };
-    let (second, id) = match &app.now.player.status {
-        Status::Failed(problem) => (words::song_problem(problem), None),
-        _ => (
-            track.artist_line(),
-            track.artists.first().and_then(|artist| artist.id.clone()),
+    let artist = match &app.now.player.status {
+        Status::Failed(problem) => line(
+            words::song_problem(problem),
+            type_scale::BODY_LARGE,
+            t.on_surface_variant,
         ),
+        _ => artists(t, track, type_scale::BODY_LARGE).key("page artist"),
     };
-    let mut artist = line(second, type_scale::BODY_LARGE, t.on_surface_variant);
-    if let Some(id) = id {
-        let to = sung_model::CollectionId {
-            kind: sung_model::CollectionKind::Artist,
-            id,
-        };
-        artist = sung_ui::ring(
-            t,
-            artist
-                .key("page artist")
-                .role("link")
-                .focusable(true)
-                .radius(shape::EXTRA_SMALL)
-                .hover_fill(state::hover(t.on_surface))
-                .on_press(move |app: &mut App, tx: &mut Tx| {
-                    app.open(Page::Collection(to.clone()), tx);
-                }),
-        );
-    }
     let title = row()
         .w_full()
         .h(2.0 * space::XL)

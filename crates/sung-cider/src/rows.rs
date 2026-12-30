@@ -152,6 +152,7 @@ impl Row {
         let attributes = self.attributes?;
         let detail = attributes.artist_name.or(attributes.curator_name);
         Some(Collection {
+            by: Arc::default(),
             id: CollectionId {
                 kind,
                 id: format!("{PREFIX}{}", self.id).into(),

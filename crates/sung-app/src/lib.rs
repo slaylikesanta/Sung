@@ -55,6 +55,7 @@ mod marking;
 mod menus;
 mod mini;
 mod moving;
+mod naming;
 pub mod nav;
 mod needs;
 mod notice;

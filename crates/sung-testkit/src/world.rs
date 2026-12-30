@@ -435,6 +435,7 @@ fn groups(source: Source, kind: CollectionKind, count: usize) -> Arc<[Collection
 /// Lists of songs that stand for something else than a playlist: genres and folders.
 fn heaps(source: Source, what: &str, names: &[&str]) -> Arc<[Collection]> {
     let heap = |(n, name): (usize, &&str)| Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind: CollectionKind::OnlinePlaylist,
             id: format!("{}{what}{name}", prefix(source)).into(),

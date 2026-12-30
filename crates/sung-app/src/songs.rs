@@ -193,7 +193,21 @@ pub(crate) fn song(
         .chosen(app.is_chosen(&of, row_of))
         .mark(app.mark_of(track))
         .dim(reason.is_some() || away);
+    // A press that is about choosing rows is that on a name as well.
+    let first = {
+        let of = of.clone();
+        move |app: &mut App, tx: &mut Tx| app.choose(&of, row_of, tx.mods())
+    };
     line = if style.columns() {
+        let place = cells
+            .shown()
+            .position(|(column, _)| column == Column::Artist);
+        if let Some(place) = place.filter(|_| reason.is_none()) {
+            let words = artist;
+            line = line.linked(place - 1, move |names| {
+                crate::naming::linked(t, names, &words, &track.artists, false, first)
+            });
+        }
         let title = cells.shown().next().map_or(1.0, |(_, share)| share);
         let mut lines = columns::lines(app, track, cells, reason);
         // The place stays where it is not said, for the columns after it.
@@ -209,6 +223,12 @@ pub(crate) fn song(
             Some(plays) => format!("{artist} \u{b7} {plays}"),
             None => artist,
         };
+        if reason.is_none() {
+            let words = artist.clone();
+            line = line.linked(0, move |names| {
+                crate::naming::linked(t, names, &words, &track.artists, false, first)
+            });
+        }
         line.detail(reason.map_or(artist, str::to_owned))
     };
     line = line.height(style.size.high);

@@ -65,11 +65,7 @@ pub(super) fn view(app: &App, t: &Theme, track: &Track, beside: f32) -> El {
         .absolute(edge, layout.height - foot)
         .w((layout.width - 2.0 * edge - beside).max(0.0))
         .child(line(&*track.title, type_scale::DISPLAY_SMALL, t.on_surface))
-        .child(line(
-            track.artist_line(),
-            type_scale::TITLE_LARGE,
-            t.on_surface_variant,
-        ));
+        .child(crate::playing::artists(t, track, type_scale::TITLE_LARGE));
     el().w_full().h_full().child(cover).child(words)
 }
 

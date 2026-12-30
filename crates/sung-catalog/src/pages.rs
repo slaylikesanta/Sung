@@ -125,6 +125,7 @@ fn listed(id: &str, head: Head, songs: Songs, next: Option<Arc<str>>) -> Part<Pl
         None => count,
     };
     let summary = Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind: CollectionKind::OnlinePlaylist,
             id: id.into(),

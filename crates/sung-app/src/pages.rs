@@ -1019,6 +1019,7 @@ fn on_its_way(app: &App, id: &CollectionId, request: &PageRequest, width: f32) -
 /// The liked songs as a group like the others.
 pub(crate) fn liked_songs() -> Collection {
     Collection {
+        by: Arc::default(),
         id: liked(),
         title: "Liked songs".into(),
         detail: "".into(),

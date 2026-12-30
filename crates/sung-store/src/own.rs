@@ -568,6 +568,7 @@ pub(crate) fn page(
 
 pub(crate) fn summary(id: Arc<str>, title: Arc<str>, tracks: &[Arc<Track>]) -> Collection {
     Collection {
+        by: Arc::default(),
         id: ours(id),
         title,
         detail: songs(u32::try_from(tracks.len()).unwrap_or(u32::MAX)).into(),

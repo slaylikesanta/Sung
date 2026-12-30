@@ -239,7 +239,20 @@ impl Jellyfin {
             CollectionKind::Artist => "".into(),
             _ => songs(number(row, "ChildCount")),
         };
+        let artists = list(row, "AlbumArtists").iter();
+        let artists = artists.filter(|_| kind == CollectionKind::Album);
+        let by = artists.filter_map(|artist| {
+            Some(ArtistRef {
+                name: text(artist, "Name")?,
+                id: Some(
+                    self.ids
+                        .group(CollectionKind::Artist, &text(artist, "Id")?)
+                        .id,
+                ),
+            })
+        });
         Some(Collection {
+            by: by.collect(),
             id: self.ids.group(kind, &text(row, "Id")?),
             title: text(row, "Name")?,
             detail,
@@ -411,6 +424,7 @@ impl Jellyfin {
                 let (rows, next) = self.part("MusicGenres", params, from, PAGE, cancel)?;
                 let genres = rows.iter().filter_map(|row| text(row, "Name"));
                 let genres = genres.map(|title| Collection {
+                    by: Arc::default(),
                     id: self.ids.genre(&title),
                     title,
                     detail: "".into(),

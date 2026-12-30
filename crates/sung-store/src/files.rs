@@ -392,6 +392,7 @@ impl Group {
             }
         };
         Collection {
+            by: Arc::default(),
             id: CollectionId {
                 kind,
                 id: id.into(),

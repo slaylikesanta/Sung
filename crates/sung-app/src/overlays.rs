@@ -377,24 +377,36 @@ fn song_lines(
         lines.push(item("remove", &REMOVE, "Remove from playlist", act));
     }
     let album = track.album.as_ref().and_then(|album| album.id.as_ref());
-    let artist = track.artists.first().and_then(|artist| artist.id.as_ref());
-    let places = [
-        album.map(|id| {
+    let known = track.artists.iter().filter_map(|artist| {
+        let id = artist.id.as_ref()?;
+        Some((&artist.name, page_of(CollectionKind::Artist, id)))
+    });
+    // One is the artist. Of several each is named.
+    let several = track.artists.len() > 1;
+    let artists = known.enumerate().map(|(i, (name, act))| {
+        let key = match i {
+            0 => "menu artist".to_owned(),
+            _ => format!("menu artist {i}"),
+        };
+        let label = if several {
+            format!("Go to {name}")
+        } else {
+            "Go to artist".to_owned()
+        };
+        (Item::new(key, &sung_assets::PERSON, label), act)
+    });
+    let places = album
+        .map(|id| {
             item(
                 "album",
                 &DISC,
                 "Go to album",
                 page_of(CollectionKind::Album, id),
             )
-        }),
-        artist.map(|id| {
-            (
-                Item::new("menu artist", &sung_assets::PERSON, "Go to artist"),
-                page_of(CollectionKind::Artist, id),
-            )
-        }),
-    ];
-    for (i, (line, act)) in places.into_iter().flatten().enumerate() {
+        })
+        .into_iter()
+        .chain(artists);
+    for (i, (line, act)) in places.enumerate() {
         lines.push((if i == 0 { line.apart() } else { line }, act));
     }
     lines.extend(track.link().map(copy_line));
@@ -509,6 +521,7 @@ pub(crate) fn group(app: &App, id: &CollectionId) -> Collection {
         }
     });
     from_page.unwrap_or_else(|| Collection {
+        by: Arc::default(),
         id: id.clone(),
         title: if id.kind == CollectionKind::Liked {
             "Liked songs".into()

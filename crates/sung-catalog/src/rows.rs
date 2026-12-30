@@ -339,12 +339,19 @@ pub(crate) fn found_group(item: &Value, is_mixed: bool) -> Option<Collection> {
     let title = text(column(row, 0).first()?, "text")?;
     let about = column(row, 1);
     let first = about.first().and_then(|run| text(run, "text"));
+    let mut by = Vec::new();
     let detail = match id.kind {
-        CollectionKind::Album => album_line(first.unwrap_or("Album"), &line(about, true)),
+        CollectionKind::Album => {
+            let line = line(about, true);
+            let detail = album_line(first.unwrap_or("Album"), &line);
+            by = line.artists;
+            detail
+        }
         CollectionKind::Artist => "Artist".into(),
         _ => author(about, is_mixed).unwrap_or("Playlist").into(),
     };
     Some(Collection {
+        by: by.into(),
         id,
         title: title.into(),
         detail,
@@ -366,12 +373,19 @@ pub(crate) fn card(card: &Value) -> Option<Collection> {
     let id = group_id(text(title, LEADS)?)?;
     let about = list(card, "subtitle/runs");
     let first = about.first().and_then(|run| text(run, "text"));
+    let mut by = Vec::new();
     let detail = match id.kind {
-        CollectionKind::Album => album_line(first.unwrap_or("Album"), &line(about, true)),
+        CollectionKind::Album => {
+            let line = line(about, true);
+            let detail = album_line(first.unwrap_or("Album"), &line);
+            by = line.artists;
+            detail
+        }
         CollectionKind::Artist => "Artist".into(),
         _ => author(about, true).unwrap_or("Playlist").into(),
     };
     Some(Collection {
+        by: by.into(),
         id,
         title: text(title, "text")?.into(),
         detail,
@@ -397,6 +411,7 @@ pub(crate) fn tile(item: &Value) -> Option<Collection> {
             id: text(tile, plays)?.into(),
         },
     };
+    let mut by = Vec::new();
     let detail: Arc<str> = match id.kind {
         CollectionKind::Album => {
             let first = about.first().and_then(|run| text(run, "text"));
@@ -405,7 +420,7 @@ pub(crate) fn tile(item: &Value) -> Option<Collection> {
             let artists = about.iter().filter(linked).filter_map(|run| {
                 Some(ArtistRef {
                     name: text(run, "text")?.into(),
-                    id: None,
+                    id: text(run, LEADS).map(Into::into),
                 })
             });
             let mut words = about.iter().filter_map(|run| text(run, "text"));
@@ -416,7 +431,9 @@ pub(crate) fn tile(item: &Value) -> Option<Collection> {
             };
             let kind = first
                 .filter(|first| !is_year(first) && !about.first().is_some_and(|run| linked(&run)));
-            album_line(kind.unwrap_or("Album"), &line)
+            let detail = album_line(kind.unwrap_or("Album"), &line);
+            by = line.artists;
+            detail
         }
         CollectionKind::Artist => "Artist".into(),
         _ if leads.is_none() => "Playlist".into(),
@@ -439,6 +456,7 @@ pub(crate) fn tile(item: &Value) -> Option<Collection> {
         }
     };
     Some(Collection {
+        by: by.into(),
         id,
         title: title.into(),
         detail,

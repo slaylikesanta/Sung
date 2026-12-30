@@ -242,7 +242,14 @@ impl Subsonic {
             },
             _ => songs(number(row, "songCount")),
         };
+        let artist = text(row, "artistId").zip(text(row, "artist"));
+        let artist = artist.filter(|_| kind == CollectionKind::Album);
+        let by = artist.map(|(id, name)| ArtistRef {
+            name,
+            id: Some(self.ids.group(CollectionKind::Artist, &id).id),
+        });
         Some(Collection {
+            by: by.into_iter().collect(),
             id: self.ids.group(kind, &text(row, "id")?),
             title: text(row, "name").or_else(|| text(row, "title"))?,
             detail,
@@ -342,6 +349,7 @@ impl Subsonic {
                 let genre = |row| {
                     let title = text(row, "value").or_else(|| text(row, "name"))?;
                     Some(Collection {
+                        by: Arc::default(),
                         id: self.ids.genre(&title),
                         title,
                         detail: songs(number(row, "songCount")),
@@ -716,6 +724,7 @@ pub(crate) fn genre_page(
 ) -> Playlist {
     Playlist {
         summary: Collection {
+            by: Arc::default(),
             id: id.clone(),
             title: title.into(),
             detail: "".into(),

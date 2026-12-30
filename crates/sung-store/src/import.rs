@@ -241,6 +241,7 @@ fn import_recent(connection: &Connection, old: &Row, now: i64) -> Result<(), Sto
             continue;
         };
         let collection = Collection {
+            by: track.artists.as_slice().into(),
             id: CollectionId {
                 kind: CollectionKind::Album,
                 id: Arc::clone(id),

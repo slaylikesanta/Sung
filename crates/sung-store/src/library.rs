@@ -7,8 +7,8 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use rusqlite::{Connection, OptionalExtension, params};
 use sung_model::{
-    Album, Art, Artist, Collection, CollectionId, CollectionKind, Folder, Library, More, NotForMe,
-    PageBody, Playlist, Queue, QueueItem, Shelf, Source, Track, TrackId, Unwanted, fold,
+    Album, Art, Artist, ArtistRef, Collection, CollectionId, CollectionKind, Folder, Library, More,
+    NotForMe, PageBody, Playlist, Queue, QueueItem, Shelf, Source, Track, TrackId, Unwanted, fold,
 };
 
 use crate::own::{Own, Renewed};
@@ -313,11 +313,21 @@ fn summary(connection: &Connection, id: &str) -> Result<Option<Collection>, Stor
         Art::of_list(covers.iter())
     };
     Ok(Some(Collection {
+        by: Arc::default(),
         id: own::ours(id.into()),
         title: title.into(),
         detail: songs(count).into(),
         art,
     }))
+}
+
+/// Whose a group is that this song is in, for a kind whose line names them.
+pub(crate) fn whose(kind: CollectionKind, track: &Track) -> Arc<[ArtistRef]> {
+    if kind == CollectionKind::Album {
+        track.artists.as_slice().into()
+    } else {
+        Arc::default()
+    }
 }
 
 /// How many songs of a list are looked at for its picture.
@@ -364,6 +374,7 @@ fn group<'a>(
         let (group, count) = groups.entry(Arc::clone(&id)).or_insert_with(|| {
             let id = CollectionId { kind, id };
             let summary = Collection {
+                by: whose(kind, track),
                 id,
                 title: Arc::clone(title),
                 detail: detail.into(),
@@ -425,6 +436,7 @@ pub(crate) fn collection(
             let liked: Arc<[_]> = own.lock().liked().into();
             Ok(Some(PageBody::Playlist(Playlist {
                 summary: Collection {
+                    by: Arc::default(),
                     id: id.clone(),
                     title: "Liked songs".into(),
                     detail: songs(u32::try_from(liked.len()).unwrap_or(u32::MAX)).into(),

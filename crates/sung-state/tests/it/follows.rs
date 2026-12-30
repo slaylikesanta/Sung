@@ -1,6 +1,7 @@
 //! Following a podcast: what is new comes by itself, once, and is there at the next start.
 
 use std::fs;
+use std::sync::Arc;
 use std::time::Duration;
 
 use sung_model::{Collection, CollectionId, CollectionKind, Command, Snapshot};
@@ -9,6 +10,7 @@ use crate::rig::{Rig, texts};
 
 fn talk() -> Collection {
     Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind: CollectionKind::OnlinePlaylist,
             id: "MPSPtalk".into(),

@@ -112,6 +112,7 @@ fn podcast(n: usize) -> Collection {
     ];
     let (title, author) = shows.get(n % shows.len()).copied().unwrap_or_default();
     Collection {
+        by: Arc::default(),
         id: CollectionId {
             kind: CollectionKind::OnlinePlaylist,
             id: format!("MPSPPLshow{n}").into(),

@@ -59,7 +59,11 @@ pub struct Row<'a> {
     mark: Option<&'static str>,
     chosen: bool,
     aside: Option<Aside>,
+    linked: Option<(usize, Dress<'a>)>,
 }
+
+/// What is made of a line of a row.
+type Dress<'a> = Box<dyn FnOnce(El) -> El + 'a>;
 
 /// A row that can be pushed sideways, and what that uncovers.
 #[derive(Clone, Copy, Debug)]
@@ -112,6 +116,7 @@ impl<'a> Row<'a> {
             mark: None,
             chosen: false,
             aside: None,
+            linked: None,
         }
     }
 
@@ -253,8 +258,17 @@ impl<'a> Row<'a> {
         self
     }
 
+    /// Lets `dress` put links into the second line or, where there are columns, into the one after
+    /// the title and `at` others.
+    #[must_use]
+    pub fn linked(mut self, at: usize, dress: impl FnOnce(El) -> El + 'a) -> Self {
+        self.linked = Some((at, Box::new(dress)));
+        self
+    }
+
     /// The element. Chain `on_press` and `on_secondary_press` to it.
-    pub fn build(self) -> El {
+    pub fn build(mut self) -> El {
+        let mut linked = self.linked.take();
         let t = self.t;
         let quiet = t.on_surface_variant;
         let loud = if self.dim { quiet } else { t.on_surface };
@@ -286,16 +300,27 @@ impl<'a> Row<'a> {
             type_scale::BODY_LARGE
         };
         let body = if self.columns.is_empty() {
-            col().grow(1.0).min_w(0.0).child(title(style)).children(
-                self.detail
-                    .as_ref()
-                    .map(|words| line(words, type_scale::BODY_MEDIUM, quiet)),
-            )
+            let detail = self.detail.as_ref().map(|words| {
+                let words = line(words, type_scale::BODY_MEDIUM, quiet);
+                match linked.take() {
+                    Some((_, dress)) => dress(words),
+                    None => words,
+                }
+            });
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(title(style))
+                .children(detail)
         } else {
             let mut cells = row().grow(1.0).min_w(0.0).gap(space::L).center_y();
             cells = cells.child(el().grow(self.share).min_w(0.0).child(title(style)));
-            for cell in &self.columns {
+            for (at, cell) in self.columns.iter().enumerate() {
                 let words = line(&cell.words, type_scale::BODY_MEDIUM, quiet);
+                let words = match linked.take_if(|(place, _)| *place == at) {
+                    Some((_, dress)) => dress(words),
+                    None => words,
+                };
                 cells = cells.child(el().grow(cell.share).min_w(0.0).child(words));
             }
             cells

@@ -322,6 +322,7 @@ fn lists_that_did_not_change_are_the_same() {
     told(&store, &inbox, &mut last);
     let (before, _) = last.clone().unwrap();
     store.opened(Collection {
+        by: Arc::default(),
         id: liked(),
         title: "Liked".into(),
         detail: "".into(),

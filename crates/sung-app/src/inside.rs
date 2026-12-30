@@ -223,6 +223,7 @@ fn album_of(app: &App) -> Option<Collection> {
     let track = app.now.player.track.as_ref()?;
     let album = track.album.as_ref()?;
     Some(Collection {
+        by: track.artists.as_slice().into(),
         id: sung_model::CollectionId {
             kind: CollectionKind::Album,
             id: Arc::clone(album.id.as_ref()?),
@@ -861,6 +862,7 @@ mod tests {
 
     fn group(kind: CollectionKind, id: &str) -> Collection {
         Collection {
+            by: Arc::default(),
             id: CollectionId {
                 kind,
                 id: id.into(),

@@ -348,7 +348,17 @@ fn line_of(
     let mine = app.dragged.filter(|dragged| dragged.key == row);
     let held = mine.is_some();
     let reason = app.unplayable(track);
+    let names = track.artist_line();
+    let first = move |app: &mut App, tx: &mut Tx| app.choose(&Of::Queue, row, tx.mods());
+    let can = reason.is_none();
     let line = Row::new(t, &*key, &*track.title)
+        .linked(0, |line| {
+            if can {
+                crate::naming::linked(t, line, &names, &track.artists, false, first)
+            } else {
+                line
+            }
+        })
         .dim(played || reason.is_some())
         .detail(reason.unwrap_or_else(|| track.artist_line()))
         .height(size.high)

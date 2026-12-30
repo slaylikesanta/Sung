@@ -13,7 +13,7 @@ use sung_model::{
     Calendar, Collection, CollectionId, CollectionKind, Date, Day, Heard, Span, Statistics, Track,
 };
 
-use crate::library::{COUNTED, album_key, artist_key, note, songs};
+use crate::library::{COUNTED, album_key, artist_key, note, songs, whose};
 use crate::{StoreError, tracks};
 
 /// How many songs, albums and artists are listed.
@@ -133,6 +133,7 @@ fn groups(
         let (group, count) = groups.entry(Arc::clone(&id)).or_insert_with(|| {
             let (title, detail) = name(&song.what);
             let what = Collection {
+                by: whose(kind, &song.what),
                 id: CollectionId { kind, id },
                 title,
                 detail,

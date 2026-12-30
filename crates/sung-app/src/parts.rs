@@ -648,11 +648,16 @@ pub(crate) fn card_in(
                 .w_full()
                 .align(align),
         )
-        .child(
+        .child(crate::naming::linked(
+            t,
             line(&*group.detail, type_scale::BODY_SMALL, t.on_surface_variant)
                 .w_full()
                 .align(align),
-        );
+            &group.detail,
+            &group.by,
+            false,
+            crate::naming::alone,
+        ));
     let caption = match line_of {
         Some(line) => fades(app, &captions(line), caption),
         None => sinks(app, &key, caption),

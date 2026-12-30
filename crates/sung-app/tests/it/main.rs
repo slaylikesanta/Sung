@@ -47,6 +47,7 @@ mod marker;
 mod menus;
 mod mini;
 mod motion;
+mod naming;
 mod nav;
 mod notice;
 #[cfg(not(target_os = "linux"))]

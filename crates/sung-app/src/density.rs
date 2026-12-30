@@ -112,6 +112,10 @@ pub(crate) fn groups(
                 let key = format!("{scope} {}", id_key(&group.id));
                 let row = Row::new(t, &*key, &*group.title)
                     .detail(&*group.detail)
+                    .linked(0, |line| {
+                        let (words, by) = (&group.detail, &group.by);
+                        crate::naming::linked(t, line, words, by, false, crate::naming::alone)
+                    })
                     .height(size.high)
                     .leading(cover(app, group.art.as_ref(), size.cover).key(COVER_OF))
                     .margin(margin);

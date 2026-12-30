@@ -140,6 +140,7 @@ pub(crate) fn begun(id: &str, answer: &Value) -> Result<Part<Playlist>, Trouble>
     let found = episodes(shelf, &[show])?;
     let about = "description/musicDescriptionShelfRenderer/description/runs";
     let summary = Collection {
+        by: Arc::default(),
         id: named(id),
         title: title.into(),
         detail: author
@@ -154,6 +155,7 @@ pub(crate) fn begun(id: &str, answer: &Value) -> Result<Part<Playlist>, Trouble>
 /// The episodes after those that are there.
 pub(crate) fn followed(id: &str, rows: usize, answer: &Value) -> Result<Part<Playlist>, Trouble> {
     let summary = Collection {
+        by: Arc::default(),
         id: named(id),
         title: "".into(),
         detail: "".into(),
@@ -244,6 +246,7 @@ pub(crate) fn found_show(item: &Value) -> Option<Collection> {
     let author = column(row, 1).iter().filter_map(|run| text(run, "text"));
     let mut author = author.filter(|words| *words != DOT && *words != "Podcast");
     Some(Collection {
+        by: Arc::default(),
         id: named(id),
         title: text(column(row, 0).first()?, "text")?.into(),
         detail: author.next_back().unwrap_or("Podcast").into(),

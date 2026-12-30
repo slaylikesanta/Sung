@@ -279,6 +279,7 @@ pub(crate) fn album(id: &str, answer: &Value) -> Result<Album, Trouble> {
     };
     Ok(Album {
         summary: Collection {
+            by: artists.clone().into(),
             id: CollectionId {
                 kind: CollectionKind::Album,
                 id: id.into(),
@@ -431,6 +432,7 @@ pub(crate) fn artist(id: &str, answer: &Value) -> Result<(Artist, Option<Arc<str
         });
     let artist = Artist {
         summary: Collection {
+            by: Arc::default(),
             id: CollectionId {
                 kind: CollectionKind::Artist,
                 id: id.into(),

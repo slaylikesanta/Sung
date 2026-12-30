@@ -242,11 +242,7 @@ pub(super) fn view(app: &App, t: &Theme, track: &Track) -> El {
         .w(layout.width - 2.0 * space::HUGE - beside)
         .items_center()
         .child(line(&*track.title, type_scale::TITLE_LARGE, t.on_surface))
-        .child(line(
-            track.artist_line(),
-            type_scale::BODY_LARGE,
-            t.on_surface_variant,
-        ));
+        .child(crate::playing::artists(t, track, type_scale::BODY_LARGE));
     el().w_full()
         .h_full()
         .children(picture)

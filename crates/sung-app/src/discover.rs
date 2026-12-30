@@ -843,7 +843,14 @@ fn clip(
         .w_full()
         .pt(space::S)
         .child(line(&*video.title, type_scale::TITLE_SMALL, t.on_surface).w_full())
-        .child(line(&*artist, type_scale::BODY_SMALL, t.on_surface_variant).w_full());
+        .child(crate::naming::linked(
+            t,
+            line(&*artist, type_scale::BODY_SMALL, t.on_surface_variant).w_full(),
+            &artist,
+            &video.artists,
+            false,
+            crate::naming::alone,
+        ));
     let caption = match strip {
         Some(strip) => fades(app, &captions(strip), caption),
         None => sinks(app, &key, caption),

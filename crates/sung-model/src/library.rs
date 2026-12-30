@@ -90,6 +90,9 @@ pub struct Collection {
     pub detail: Arc<str>,
     /// Its picture.
     pub art: Option<Art>,
+    /// Whose it is, as far as they are named in [`Self::detail`] and in that order.
+    #[serde(default)]
+    pub by: Arc<[ArtistRef]>,
 }
 
 /// A titled run of groups on Home and on an artist's page.
@@ -221,6 +224,7 @@ mod tests {
     fn songs_are_numbered_from_the_start_of_their_disc() {
         let album = |discs: &[Option<u16>]| Album {
             summary: Collection {
+                by: Arc::default(),
                 id: CollectionId {
                     kind: CollectionKind::Album,
                     id: "a".into(),

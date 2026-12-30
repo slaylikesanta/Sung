@@ -123,6 +123,7 @@ fn take(row: &mut Followed, seen: &Seen, now: u64) {
                     found.push(News {
                         id: Arc::clone(&track.id.0),
                         shown: Collection {
+                            by: Arc::default(),
                             id: row.group.id.clone(),
                             title: Arc::clone(&track.title),
                             detail: Arc::clone(&row.group.title),

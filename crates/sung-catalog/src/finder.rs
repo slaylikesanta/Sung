@@ -551,6 +551,7 @@ mod tests {
 
     fn group(name: String) -> Collection {
         Collection {
+            by: Arc::default(),
             id: CollectionId {
                 kind: CollectionKind::Album,
                 id: name.as_str().into(),

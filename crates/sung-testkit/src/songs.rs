@@ -117,7 +117,13 @@ pub fn collection(kind: CollectionKind, n: usize) -> Collection {
         CollectionKind::OnlinePlaylist => ("mix", name, "Mix, updated today"),
         CollectionKind::Liked => ("liked", "Liked songs", "31 songs"),
     };
+    // The line under an album names its artist.
+    let by = (kind == CollectionKind::Album).then(|| ArtistRef {
+        name: artist.into(),
+        id: Some(format!("artist{}", n % 8).into()),
+    });
     Collection {
+        by: by.into_iter().collect(),
         id: CollectionId {
             kind,
             id: format!("{prefix}{n}").into(),

@@ -39,7 +39,8 @@ fn rows_stand_closer_when_asked_to() {
         ("songs", WIDE, "song ", flat),
         ("songs", NARROW, "song ", tall),
         ("playlist", NARROW, "song ", tall),
-        ("album", WIDE, "song ", flat),
+        // How often each was played stands under its title.
+        ("album", WIDE, "song ", tall),
         ("library", NARROW, "list Playlist", tall),
         ("queue", WIDE, "queue ", tall),
     ] {

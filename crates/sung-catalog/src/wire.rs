@@ -112,11 +112,15 @@ pub(crate) struct Collection {
     title: Arc<str>,
     detail: Arc<str>,
     art: Option<Arc<str>>,
+    /// Whose it is, for an album.
+    #[serde(default)]
+    by: Vec<Named>,
 }
 
 impl From<Collection> for model::Collection {
     fn from(from: Collection) -> Self {
         Self {
+            by: all(from.by).into(),
             id: CollectionId {
                 kind: match from.kind {
                     Kind::Album => CollectionKind::Album,
