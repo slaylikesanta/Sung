@@ -86,7 +86,7 @@ impl Discover {
 
 /// The countries there are charts of.
 pub(crate) fn countries(app: &App) -> Lines {
-    let chosen = &app.now.settings.finds.country;
+    let chosen = &app.now.charts_of();
     let lines = COUNTRIES.iter().map(|(code, name)| {
         let mut item = Item::bare(format!("country {code}"), *name);
         item.checked = **chosen == **code;
@@ -111,10 +111,9 @@ pub(crate) fn beside(app: &App) -> Option<PageRequest> {
     (*app.nav.page() == Page::Root(Destination::Discover)).then(|| charts_request(app))
 }
 
-/// The charts of the country that was chosen.
+/// The charts of the country that was chosen, or that the person is in.
 pub(crate) fn charts_request(app: &App) -> PageRequest {
-    let country = Arc::clone(&app.now.settings.finds.country);
-    PageRequest::Explore(Explore::Charts(country))
+    PageRequest::Explore(Explore::Charts(app.now.charts_of()))
 }
 
 /// The first page.
@@ -448,7 +447,7 @@ fn charts(app: &App, width: f32) -> El {
     let t = &app.theme();
     let margin = app.layout.get().class.margin();
     let request = charts_request(app);
-    let chosen = &app.now.settings.finds.country;
+    let chosen = &app.now.charts_of();
     let name = country(chosen).unwrap_or_default();
     let choose = assist_chip(t, COUNTRY, &sung_assets::CHEVRON_DOWN, name)
         .label(format!("Charts of {name}, choose another country"))

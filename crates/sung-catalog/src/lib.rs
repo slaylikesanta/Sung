@@ -475,13 +475,33 @@ impl Catalog {
         )
     }
 
-    /// A page of what there is for everybody. The charts come in two parts, of which the first has
-    /// no songs.
+    /// A page of what there is to discover: what is new for the person who is signed in, or for
+    /// anybody, and the rest for everybody. The charts come in two parts, of which the first has no
+    /// songs.
     pub fn explore(
         &self,
         what: Explore,
         each: impl FnMut(Result<Part<Explored>, Error>) + Send + 'static,
     ) -> Ticket {
+        if self.is_signed()
+            && let Some((page, _)) = explore::new(&what)
+        {
+            let read: Read<Part<Explored>> = match what {
+                Explore::Albums => |answer| explore::theirs(&Explore::Albums, &answer),
+                Explore::Videos => |answer| explore::theirs(&Explore::Videos, &answer),
+                _ => |answer| explore::theirs(&Explore::Front, &answer),
+            };
+            return self.ask_for_them(
+                named("explore_page", page),
+                read,
+                move |site, cancel| {
+                    let mut found = Err(Trouble::Shape);
+                    explore::page(site, &what, cancel, &mut |page| found = Ok(page))?;
+                    found
+                },
+                each,
+            );
+        }
         let (op, name) = match &what {
             Explore::Front => ("front", ""),
             Explore::Charts(country) => ("charts", &**country),

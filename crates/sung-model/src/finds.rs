@@ -233,7 +233,8 @@ pub struct Extra {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Finds {
-    /// Whose charts are shown, by a code of [`COUNTRIES`].
+    /// Whose charts are shown, by a code of [`COUNTRIES`]. Empty for the country that the person
+    /// is in, see [`Snapshot::charts_of`](crate::Snapshot::charts_of).
     pub country: Arc<str>,
     /// How the words of a song look.
     pub looks: Looks,
@@ -325,7 +326,7 @@ pub enum Find {
 impl Default for Finds {
     fn default() -> Self {
         Self {
-            country: EVERYWHERE.into(),
+            country: Arc::default(),
             looks: Looks::default(),
             plays: true,
             lift: false,
@@ -338,7 +339,7 @@ impl Finds {
     #[must_use]
     pub fn bounded(mut self) -> Self {
         if country(&self.country).is_none() {
-            self.country = EVERYWHERE.into();
+            self.country = Arc::default();
         }
         self
     }
@@ -420,13 +421,13 @@ mod tests {
     }
 
     #[test]
-    fn a_country_without_charts_is_the_whole_world() {
+    fn a_country_without_charts_is_not_chosen() {
         let mut finds = Finds::default();
         finds.apply(Find::Country("SE".into()));
         assert_eq!(&*finds.country, "SE");
         for wrong in ["", "se", "Sweden", "XX"] {
             finds.apply(Find::Country(wrong.into()));
-            assert_eq!(&*finds.country, EVERYWHERE);
+            assert_eq!(&*finds.country, "");
             let read = Finds {
                 country: wrong.into(),
                 ..Finds::default()

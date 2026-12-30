@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::colours::OwnColours;
 use crate::{
-    Album, Answer, Artist, Collection, CollectionId, Command, Explored, Fact, Folder, Follows,
-    Lyrics, Moving, NotForMe, PageRequest, Playlist, Question, Session, Settings, Shelf, Smart,
-    Sources, Track, TrackId, Video,
+    Album, Answer, Artist, Collection, CollectionId, Command, EVERYWHERE, Explored, Fact, Folder,
+    Follows, Lyrics, Moving, NotForMe, PageRequest, Playlist, Question, Session, Settings, Shelf,
+    Smart, Sources, Track, TrackId, Video,
 };
 
 /// Why something did not work, in terms the interface has words for.
@@ -444,6 +444,9 @@ pub struct Snapshot {
     pub own_colours: Option<OwnColours>,
     /// [`Command::Renew`] is under way.
     pub renewing: bool,
+    /// The country this computer is in, by a code of [`COUNTRIES`](crate::COUNTRIES), or empty if
+    /// it does not say.
+    pub here: Arc<str>,
 }
 
 impl Snapshot {
@@ -464,6 +467,15 @@ impl Snapshot {
             && self.own_colours == other.own_colours
             && Arc::ptr_eq(&self.kept_settings, &other.kept_settings)
             && self.renewing == other.renewing
+            && self.here == other.here
+    }
+
+    /// Whose charts are shown: those of the country that was chosen, or else of the one the person
+    /// is in, or else of the whole world.
+    pub fn charts_of(&self) -> Arc<str> {
+        let known = [&self.settings.finds.country, &self.here];
+        let known = known.into_iter().find(|country| !country.is_empty());
+        known.map_or_else(|| EVERYWHERE.into(), Arc::clone)
     }
 
     /// Whether power is to be saved now: what only moves for show rests, and so does what costs

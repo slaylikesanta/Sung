@@ -211,3 +211,26 @@ fn it_comes_to_rest_and_scrolls_without_being_built() {
         assert!(built < 25, "{key}: built {built} times in 48 frames");
     }
 }
+
+/// The charts are of where the person is, until they choose another country.
+#[test]
+fn the_charts_are_of_the_country_one_is_in() {
+    let mut rig = discover(TALL);
+    rig.engine.change(|now| now.here = "FR".into());
+    rig.wait(0.5);
+    let (opened, _) = moved(&rig);
+    assert_eq!(opened.last(), Some(&charts("FR")));
+    assert!(rig.says("France"));
+    // The whole world is a choice like any other.
+    rig.engine.change(|now| {
+        let mut settings = (*now.settings).clone();
+        settings.apply(Setting::Finds(Find::Country(EVERYWHERE.into())));
+        now.settings = settings.into();
+    });
+    rig.wait(0.5);
+    let (opened, closed) = moved(&rig);
+    assert_eq!(
+        (opened, closed),
+        (vec![charts(EVERYWHERE)], vec![charts("FR")])
+    );
+}

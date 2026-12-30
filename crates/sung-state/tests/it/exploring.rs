@@ -141,3 +141,24 @@ fn a_private_look_leaves_nothing() {
     let (store, _) = Store::open(&dirs, |_| {}).unwrap();
     assert_eq!(store.explored().unwrap(), SavedExplored::default());
 }
+
+/// What is new was chosen for whom it was fetched for, and nothing of it stays for the next one.
+#[test]
+fn what_was_new_for_somebody_else_is_not_shown() {
+    let mut rig = Rig::new();
+    with_kept(&mut rig, 1);
+    let file = rig.home.join("cookies.txt");
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    fs::write(&file, line).unwrap();
+    rig.send(Command::Open(FRONT));
+    rig.until(|now| mood(now).as_deref() == Some("Kept"));
+    rig.send(Command::UseCookies(file));
+    rig.until(|now| now.sources.cookies.is_some());
+    let now = rig.until(|now| now.page(&FRONT).is_some());
+    assert_ne!(mood(&now).as_deref(), Some("Kept"));
+    rig.close();
+    rig.open();
+    rig.send(Command::Open(FRONT));
+    let now = rig.until(|now| now.page(&FRONT).is_some());
+    assert_ne!(mood(&now).as_deref(), Some("Kept"));
+}

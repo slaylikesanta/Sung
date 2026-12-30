@@ -475,6 +475,12 @@ class Browse:
             }
         }
 
+    def explore_page(self, ask):
+        """A page of what is new as the site answers it for this person: it knows their country and
+        what they listen to. The library would leave out the colours and most of the albums."""
+        body = {"browseId": ask["name"]}
+        return self.signed(ask, lambda music: music._send_request("browse", body))
+
     def new_albums(self, ask):
         albums = self.front(ask)["front"]["albums"]
         return {"shelves": [{"title": "", "items": albums}]}

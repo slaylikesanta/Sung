@@ -159,6 +159,7 @@ pub fn snapshot(state: State) -> Snapshot {
         on_battery: false,
         kept_settings: [1_782_900_000_000, 1_770_100_000_000, 1_769_000_000_000].into(),
         own_colours: (state == State::OwnColours).then_some(OWN),
+        here: Arc::default(),
         renewing: false,
     };
     match state {

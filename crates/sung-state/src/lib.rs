@@ -41,6 +41,7 @@ mod own;
 mod pages;
 mod palette;
 mod paths;
+mod place;
 mod player;
 mod queue;
 mod radio;

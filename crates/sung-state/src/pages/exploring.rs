@@ -64,6 +64,16 @@ impl Pages {
         self.entries.insert(request.clone(), entry);
     }
 
+    /// Forgets what was kept of what is new, which was chosen for somebody else.
+    pub(super) fn forget_new(&mut self, store: &Store) {
+        let kept = self
+            .explored
+            .get_or_insert_with(|| store.explored().unwrap_or_default());
+        if kept.front.take().is_some() {
+            store.save_explored(kept);
+        }
+    }
+
     /// Everything to keep of what there is to discover, if the answer to question `number` is a
     /// part of that and whole.
     pub(crate) fn kept_explored(&mut self, number: u64, found: &Found) -> Option<&SavedExplored> {

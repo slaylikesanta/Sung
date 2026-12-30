@@ -2,11 +2,12 @@
 //! `tests/answers` are real ones of December 2026, cut to a few rows, with invented names.
 
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use sung_catalog::{Error, Part};
 use sung_model::{Charts, CollectionKind, Explore, Explored, Front, Trend};
 
-use crate::site::{Reply, Site, real};
+use crate::site::{Ask, Reply, Site, real};
 use crate::{all, modules, open, open_at, wait};
 
 fn site() -> Site {
@@ -239,4 +240,34 @@ fn a_page_of_another_shape_is_no_empty_page() {
         let answer = wait(|each| catalog.explore(what, each));
         assert_eq!(answer.unwrap_err(), Error::Old("Sung".to_owned()));
     }
+}
+
+/// The site knows what is new for whom. Once their visit is over they get what is new for anybody.
+#[test]
+fn what_is_new_is_for_who_is_signed_in() {
+    let anybodys = |ask: &Ask| match &*ask.name {
+        "browse FEmusic_explore" => Reply::Json(real("explore").replace("Amber Rooms", "Anybody")),
+        _ => Reply::Status(400),
+    };
+    let (site, dir) = (Site::new(anybodys), tempfile::tempdir().unwrap());
+    let catalog = open_at(&site, dir.path(), Some(modules()));
+    let file = dir.path().join("cookies.txt");
+    let sign = |word: &str| {
+        let line = format!(".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\t{word}\n");
+        std::fs::write(&file, line).unwrap();
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(word.len() as u64);
+        catalog.use_cookies(Some((file.clone(), at)));
+    };
+    let new = || last(all(|each| catalog.explore(Explore::Front, each)));
+    let whose = |page: &Explored| front(page).albums[1].detail.to_string();
+    assert_eq!(whose(&new()), "Album · Anybody");
+    sign("good");
+    let page = new();
+    assert_eq!(whose(&page), "Album · Amber Rooms");
+    // Its colours come along, which the library leaves out.
+    assert!(front(&page).moods.iter().any(|mood| mood.colour != 0));
+    let page = last(all(|each| catalog.explore(Explore::Albums, each)));
+    assert!(matches!(page, Explored::Shelves(shelves) if !shelves.is_empty()));
+    sign("ended");
+    assert_eq!(whose(&new()), "Album · Anybody");
 }

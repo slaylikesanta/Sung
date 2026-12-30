@@ -8,9 +8,9 @@ use std::time::{Duration, Instant, SystemTime};
 use sung_catalog::{Catalog, Error, Part, Ticket};
 use sung_cider::Connection;
 use sung_model::{
-    Collection, CollectionId, CollectionKind, Explored, Library, Loadable, More, Page, PageBody,
-    PageRequest, Playlist, Problem, SearchResults, Shelf, Show, Source, Tags, Target, Track,
-    TrackId,
+    Collection, CollectionId, CollectionKind, Explore, Explored, Library, Loadable, More, Page,
+    PageBody, PageRequest, Playlist, Problem, SearchResults, Shelf, Show, Source, Tags, Target,
+    Track, TrackId,
 };
 use sung_net::{Cancel, CancelOnDrop};
 use sung_server::Trouble;
@@ -427,8 +427,10 @@ impl Pages {
     /// Forgets what may depend on who is signed in to the catalogue: nothing of it is to stay for
     /// the next one.
     pub(crate) fn account_changed(&mut self, store: &Store) {
+        self.forget_new(store);
         let is_theirs = |request: &PageRequest| match request {
-            PageRequest::Home => true,
+            PageRequest::Home
+            | PageRequest::Explore(Explore::Front | Explore::Albums | Explore::Videos) => true,
             PageRequest::Collection(id) => id.kind == CollectionKind::OnlinePlaylist,
             _ => false,
         };

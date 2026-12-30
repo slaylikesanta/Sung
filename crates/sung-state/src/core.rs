@@ -36,6 +36,7 @@ use crate::local::{self, Local};
 use crate::notices::Notices;
 use crate::pages::{self, Asked, Pages};
 use crate::palette::Palette;
+use crate::place;
 use crate::player::{Following, Likely, Manner, Outcome, Player, worth_keeping};
 use crate::queue::{PlayQueue, Removed};
 use crate::radio::{self, Radio};
@@ -287,6 +288,7 @@ impl Core {
             settings: Arc::new(saved.settings),
             // As it is on the disk, so it is not written there again.
             queue: Arc::new(queue.view()),
+            here: place::country().unwrap_or_default(),
             ..Snapshot::default()
         };
         let mut core = Self {

@@ -12,11 +12,11 @@ use sung_model::{
 };
 use sung_net::Cancel;
 
-use crate::Part;
 use crate::answers;
 use crate::lean::{at, list, text, whole};
 use crate::rows::{self, all};
 use crate::site::{Site, Trouble};
+use crate::{Error, Part};
 
 /// The most that is kept of a page: new albums are some 160, and a mood has up to 20 shelves of
 /// 50.
@@ -32,6 +32,34 @@ fn browse(site: &Site, body: Value, cancel: &Cancel) -> Result<Value, Trouble> {
     site.ask("browse", body, cancel)
 }
 
+/// How an answer of the site is read.
+type Reading = fn(&Value) -> Result<Explored, Trouble>;
+
+/// The name of a page of what is new at the site, and how it is read. The site chooses what is on
+/// it for the person who is signed in. `None` for the other pages, which are the same for all.
+pub(crate) fn new(what: &Explore) -> Option<(&'static str, Reading)> {
+    Some(match what {
+        Explore::Front => ("FEmusic_explore", |answer| {
+            Ok(Explored::Front(Arc::new(front(answer)?)))
+        }),
+        Explore::Albums => ("FEmusic_new_releases_albums", |answer| {
+            Ok(Explored::Shelves(shelves(answer)?))
+        }),
+        Explore::Videos => ("FEmusic_new_releases_videos", |answer| {
+            Ok(Explored::Songs(videos(answer)?))
+        }),
+        Explore::Mood(_) | Explore::Charts(_) => return None,
+    })
+}
+
+/// Such a page as the helper brought it for the person who is signed in.
+pub(crate) fn theirs(what: &Explore, answer: &Value) -> Result<Part<Explored>, Error> {
+    let (_, read) = new(what).ok_or(Error::Unavailable)?;
+    let odd = || Error::Other("what is new has another shape".to_owned());
+    let page = read(answer).map_err(|trouble| trouble.settled().unwrap_or_else(odd))?;
+    Ok(Part::whole(page))
+}
+
 /// A page of what there is for everybody. Charts come in two parts, of which the first has no
 /// songs yet.
 pub(crate) fn page(
@@ -40,16 +68,18 @@ pub(crate) fn page(
     cancel: &Cancel,
     give: &mut dyn FnMut(Part<Explored>),
 ) -> Result<(), Trouble> {
-    let ask = |id: &str| browse(site, json!({"browseId": id}), cancel);
+    if let Some((id, read)) = new(what) {
+        let answer = browse(site, json!({"browseId": id}), cancel)?;
+        give(Part::whole(read(&answer)?));
+        return Ok(());
+    }
     let page = match what {
-        Explore::Front => Explored::Front(Arc::new(front(&ask("FEmusic_explore")?)?)),
-        Explore::Albums => Explored::Shelves(shelves(&ask("FEmusic_new_releases_albums")?)?),
-        Explore::Videos => Explored::Songs(videos(&ask("FEmusic_new_releases_videos")?)?),
         Explore::Mood(id) => {
             let of = "FEmusic_moods_and_genres_category";
             let answer = browse(site, json!({"browseId": of, "params": &**id}), cancel)?;
             Explored::Shelves(shelves(&answer)?)
         }
+        Explore::Front | Explore::Albums | Explore::Videos => return Err(Trouble::Unavailable),
         Explore::Charts(country) => {
             let body = json!({
                 "browseId": "FEmusic_charts",

@@ -1,5 +1,6 @@
 """A catalogue that is always the same. The shapes are those of ytmusicapi 1.12.3."""
 
+import json
 import os
 import time
 from types import SimpleNamespace
@@ -240,6 +241,14 @@ class YTMusic:
         return {"lyrics": [line("♪", 0, 900), line("one", 900, 2000)], "hasTimestamps": True}
 
     def _send_request(self, endpoint, body):
+        if endpoint == "browse":
+            # The page as the site has it, which only comes to somebody who is signed in.
+            if "SID=good" not in self.cookie:
+                return {}
+            answers = os.path.join(os.path.dirname(__file__), "../../answers")
+            name = {"FEmusic_explore": "explore", "FEmusic_new_releases_albums": "new_albums"}
+            with open(os.path.join(answers, name[body["browseId"]] + ".json"), "rb") as page:
+                return json.load(page)
         # A music video and the song it is of. Only somebody who is signed in is told.
         row = {"videoId": body["videoId"], "videoType": "MUSIC_VIDEO_TYPE_OMV"}
         if body["videoId"].startswith("clip") and "SID=good" in self.cookie:
