@@ -383,7 +383,7 @@ fn every_switch_asks_for_its_setting_and_shows_it() {
             Setting::Stage(Staged::MiniMoves(on))
         }),
         ("Moving covers", Setting::MovingCovers),
-        ("Album covers for music videos", Setting::AlbumCovers),
+        ("Songs in place of music videos", Setting::AlbumCovers),
         ("Even loudness", Setting::EvenLoudness),
         ("Blend by ear", |on| Setting::Sound(Shape::ByEar(on))),
         ("Keep playing", Setting::Autoplay),

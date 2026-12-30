@@ -53,9 +53,39 @@ PLAYLIST = {
 PODCAST = {"resultType": "podcast", "title": "Talk", "browseId": "MPSPtalk"}
 
 
+class Page:
+    def __init__(self, text):
+        self.text = text
+
+
+class Pages:
+    """The player of the site, as far as it is read."""
+
+    def get(self, address):
+        if address.endswith("/iframe_api"):
+            return Page(r"'https:\/\/www.youtube.com\/s\/player\/0123abcd\/www-widgetapi.js'")
+        assert "/0123abcd/" in address, address
+        return Page("var a={signatureTimestamp:20802};")
+
+
+def paid(stamp):
+    """What the site says to who pays. The addresses are riddles."""
+    assert stamp == 20802, stamp
+    address = "https%3A%2F%2Fsound.test%2F{}%3Fn%3Dcba%26id%3D1"
+    offer = lambda kind, rate: {
+        "mimeType": f"audio/{kind}",
+        "averageBitrate": rate,
+        "loudnessDb": -3.0,
+        "signatureCipher": f"s=zyx&sp=sig&url={address.format(kind + str(rate))}",
+    }
+    offers = [offer("mp4", 258000), offer("webm", 150000), offer("webm", 256000)]
+    return {"streamingData": {"adaptiveFormats": offers}, "videoDetails": {"lengthSeconds": "212"}}
+
+
 class YTMusic:
     def __init__(self, requests_session, auth=None):
         self.count = 0
+        self._session = Pages()
         self.cookie = (auth or {}).get("cookie", "")
 
     def get_account_info(self):
@@ -209,7 +239,18 @@ class YTMusic:
         line = lambda text, start, end: SimpleNamespace(text=text, start_time=start, end_time=end)
         return {"lyrics": [line("♪", 0, 900), line("one", 900, 2000)], "hasTimestamps": True}
 
-    def get_song(self, name):
+    def _send_request(self, endpoint, body):
+        # A music video and the song it is of. Only somebody who is signed in is told.
+        row = {"videoId": body["videoId"], "videoType": "MUSIC_VIDEO_TYPE_OMV"}
+        if body["videoId"].startswith("clip") and "SID=good" in self.cookie:
+            other = {"videoId": "song0000007", "title": "The song", "length": "3:05"}
+            other = {**other, "artists": [MILES], "thumbnail": pictures("cover")}
+            row["counterpart"] = {**other, "videoType": "MUSIC_VIDEO_TYPE_ATV"}
+        return {"contents": [{"playlistPanelRenderer": {"contents": [row]}}]}
+
+    def get_song(self, name, stamp=None):
+        if stamp and name.startswith("paid"):
+            return paid(stamp)
         if name == "silent0001":
             return {"playabilityStatus": {"status": "ERROR"}}
         offers = [{"mimeType": "video/mp4"}, {"mimeType": "audio/webm", "loudnessDb": -8.99}]

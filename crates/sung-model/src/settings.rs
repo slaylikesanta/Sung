@@ -179,7 +179,8 @@ pub struct Settings {
     pub home_hidden: Arc<[Arc<str>]>,
     /// Let covers move that can.
     pub moving_covers: bool,
-    /// Show the cover of the album in place of a picture out of a music video.
+    /// Play the song itself in place of the music video of it, where the account at the site tells
+    /// which that is, and show the cover of the album in place of a picture out of a video.
     pub album_covers: bool,
     /// Show the sound around the cover on the page of what plays, and the cover cut to a shape.
     pub visualiser: bool,

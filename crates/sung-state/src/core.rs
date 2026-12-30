@@ -364,7 +364,14 @@ impl Core {
                 }
             }
             Message::Sound(event) => self.player.sound(event),
-            Message::Resolved(number, answer) => self.player.resolved(number, answer),
+            Message::Resolved(number, answer) => {
+                if let Ok(sound) = &answer
+                    && let Some(song) = &sound.song
+                {
+                    self.replace(number, song);
+                }
+                self.player.resolved(number, answer);
+            }
             Message::Fetched(number, answer) => {
                 self.player.fetched(number, answer);
                 self.facts_changed(|question| {
@@ -768,6 +775,7 @@ impl Core {
     fn obey(&mut self, settings: &Settings) {
         let songs = self.player.songs();
         songs.set_quality(settings.quality, settings.server_quality);
+        songs.prefer_songs(settings.album_covers);
         let kept = u64::from(settings.kept_songs) << 20;
         let songs = Arc::clone(self.player.songs().cache());
         if songs.limit() != kept {

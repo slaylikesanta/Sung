@@ -4,6 +4,7 @@
 //! does not simply hand it out, and then downloaded, which takes half a second. The person's music
 //! server only has to be asked. Either can be played while it downloads. Whole songs stay in a cache, so going back to one starts at once.
 
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use sung_server::Connection;
 
 use crate::cache::DiskCache;
 use crate::core::Message;
+use crate::films::is_scene;
 use crate::jobs::Jobs;
 use crate::stages::stage;
 
@@ -91,6 +93,11 @@ pub(crate) struct Songs {
     cache: Arc<DiskCache>,
     quality: Quality,
     server_quality: ServerQuality,
+    /// Songs are wanted in place of music videos.
+    avoids_videos: bool,
+    /// The music videos of which it is known that there is no song, or that could not be asked
+    /// about, until the program ends.
+    videos: HashSet<TrackId>,
     /// The songs whose files are held.
     held: Vec<TrackId>,
     inbox: Sender<Message>,
@@ -124,6 +131,8 @@ impl Songs {
             cache: Arc::new(DiskCache::open(directory, limit)?),
             quality: Quality::Best,
             server_quality: ServerQuality::Original,
+            avoids_videos: true,
+            videos: HashSet::new(),
             held: Vec::new(),
             inbox,
             jobs: Jobs::default(),
@@ -191,6 +200,49 @@ impl Songs {
         self.server_quality = server;
     }
 
+    /// Whether a song is played in place of the music video of it, which looks and often sounds
+    /// different.
+    pub(crate) fn prefer_songs(&mut self, prefers: bool) {
+        self.avoids_videos = prefers;
+    }
+
+    /// Whether to ask for the song that this is the music video of.
+    fn wants_song(&self, track: &Track) -> bool {
+        self.avoids_videos
+            && track.source == Source::YouTube
+            && track.art.as_ref().is_some_and(is_scene)
+            && self.catalog.is_signed()
+            && !self.videos.contains(&track.id)
+    }
+
+    /// Takes the answer about a song that was looked for. Returns its file if it is here already:
+    /// that is only asked after the site when it may be another song that is wanted.
+    pub(crate) fn answered(
+        &mut self,
+        track: &Track,
+        answer: &Result<Sound, Problem>,
+    ) -> Option<PathBuf> {
+        let is_other = answer.as_ref().is_ok_and(|sound| sound.song.is_some());
+        if !is_other && self.wants_song(track) {
+            self.videos.insert(track.id.clone());
+        }
+        (track.source == Source::YouTube).then(|| self.find(track))?
+    }
+
+    /// The file of a song in the quality that is wanted, or in a better one.
+    fn find(&self, track: &Track) -> Option<PathBuf> {
+        let wanted = self.name(track);
+        for name in names(&track.id) {
+            if let Some(path) = self.cache.get(&name) {
+                return Some(path);
+            }
+            if name == wanted {
+                break;
+            }
+        }
+        None
+    }
+
     /// Looks for a song: here if it is here, else [`Message::Resolved`] follows. `another` is what
     /// has to be different from the time before, and `loudness` whether [`Sound::loudness`] is
     /// wanted.
@@ -209,15 +261,9 @@ impl Songs {
             Source::AppleMusic => return Ok(Fetch::Afar),
             Source::Subsonic | Source::Jellyfin | Source::YouTube => {}
         }
-        let wanted = self.name(track);
-        // A better one will do as well.
-        for name in names(&track.id) {
-            if let Some(path) = self.cache.get(&name) {
-                return Ok(Fetch::Here(path));
-            }
-            if name == wanted {
-                break;
-            }
+        let song = another.is_none() && self.wants_song(track);
+        if !song && let Some(path) = self.find(track) {
+            return Ok(Fetch::Here(path));
         }
         // It has the time that finding the song takes.
         self.warm(Duration::ZERO);
@@ -229,6 +275,7 @@ impl Songs {
             second: another == Some(Another::Format),
             anew: another == Some(Another::Address),
             loudness,
+            song,
         };
         let inbox = self.inbox.clone();
         let finding = self.catalog.resolve(&track.remote, want, move |answer| {
@@ -251,6 +298,7 @@ impl Songs {
                 headers: place.headers,
                 duration: track.duration,
                 loudness: None,
+                song: None,
                 how: "the music server has it".to_owned(),
             });
             let _ = inbox.send(Message::Resolved(number, answer.map_err(Problem::from)));

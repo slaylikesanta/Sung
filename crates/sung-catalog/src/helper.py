@@ -24,8 +24,10 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 # What the libraries print must not mix with the answers.
@@ -42,6 +44,8 @@ FIRST_TRACKS = 100
 # once and has to be asked for all of them again to go on, so this is not endless.
 RESULTS = 40
 MOST_RESULTS = 200
+# What only who pays is given, in bits a second.
+RICH = 200_000
 # How many files are read at a time before an import.
 READERS = 16
 
@@ -187,6 +191,53 @@ def cookie_header(text):
     return "; ".join(f"{name}={value}" for name, value in found.items())
 
 
+def signed_library(begin, file):
+    """ytmusicapi for the person whose cookies are in this file. `begin` makes it."""
+    text = pathlib.Path(file).read_text("utf-8", "replace")
+    headers = {
+        "cookie": cookie_header(text),
+        # Made anew for each question. That it is there says how one is signed in.
+        "authorization": "SAPISIDHASH",
+        "origin": "https://music.youtube.com",
+        "x-goog-authuser": "0",
+        "user-agent": AGENT,
+        "accept": "*/*",
+        "content-type": "application/json",
+    }
+    return begin(auth=headers)
+
+
+def begin_library(**whose):
+    """ytmusicapi with a session of its own, or what the site says to somebody who is signed in would
+    come along with the other questions. The library sets no time limit."""
+    import requests
+    from ytmusicapi import YTMusic
+
+    session = requests.Session()
+    session.request = functools.partial(session.request, timeout=15)
+    return YTMusic(requests_session=session, **whose)
+
+
+def within(page, name):
+    """What stands under this name, wherever that is."""
+    if isinstance(page, dict):
+        if name in page:
+            yield page[name]
+        page = page.values()
+    elif not isinstance(page, list):
+        return
+    for part in page:
+        yield from within(part, name)
+
+
+def loudness_of(page):
+    """How loud a song is in LUFS, from what the site says about its sound, or None."""
+    for offer in (page.get("streamingData") or {}).get("adaptiveFormats") or []:
+        if offer.get("loudnessDb") is not None:
+            return offer["loudnessDb"] + LOUDNESS_OF_ZERO
+    return None
+
+
 def collections(items):
     return each(collection, items)
 
@@ -243,18 +294,7 @@ class Browse:
 
     def __init__(self):
         read_ahead(*self.MODULES)
-        import requests
-        from ytmusicapi import YTMusic
-
-        def begin(**whose):
-            # The library sets no time limit of its own. Each has its own session, or what the site
-            # says to somebody who is signed in would come along with the other questions.
-            session = requests.Session()
-            session.request = functools.partial(session.request, timeout=15)
-            return YTMusic(requests_session=session, **whose)
-
-        self.begin = begin
-        self.music = begin()
+        self.music = begin_library()
         # The file with cookies and when it was made, and the library for who they belong to.
         self.whose = (None, None)
         # For questions that take several requests. Not the pool that answers questions, whose
@@ -266,18 +306,7 @@ class Browse:
         file = tuple(ask["cookies"])
         known, music = self.whose
         if known != file:
-            text = pathlib.Path(file[0]).read_text("utf-8", "replace")
-            headers = {
-                "cookie": cookie_header(text),
-                # Made anew for each question. That it is there says how one is signed in.
-                "authorization": "SAPISIDHASH",
-                "origin": "https://music.youtube.com",
-                "x-goog-authuser": "0",
-                "user-agent": AGENT,
-                "accept": "*/*",
-                "content-type": "application/json",
-            }
-            music = self.begin(auth=headers)
+            music = signed_library(begin_library, file[0])
             self.whose = (file, music)
         return music
 
@@ -528,11 +557,7 @@ class Browse:
         return self.signed(ask, add)
 
     def loudness(self, ask):
-        page = self.music.get_song(ask["name"])
-        for offer in (page.get("streamingData") or {}).get("adaptiveFormats") or []:
-            if offer.get("loudnessDb") is not None:
-                return offer["loudnessDb"] + LOUDNESS_OF_ZERO
-        return None
+        return loudness_of(self.music.get_song(ask["name"]))
 
     def lyrics(self, ask):
         name = self.music.get_watch_playlist(ask["name"], limit=1).get("lyrics")
@@ -597,8 +622,223 @@ def read_ahead(*wanted):
         list(pool.map(read, found))
 
 
+class Riddles:
+    """Solves the riddles in the site's addresses with the site's own player.
+
+    yt-dlp reads the player anew for each song, which takes most of the time it needs. Here one
+    program for JavaScript stays and keeps it. What yt-dlp made of the player is kept on the disk
+    too, so that is only done when there is a new one."""
+
+    # How long a player is used before the site is asked for the one of the day.
+    LASTS = 12 * 3600
+    # How long an answer may take. The first one reads 3 MB of code.
+    LONGEST = 20
+    KEPT = pathlib.Path(__file__).with_name("player.json")
+
+    LOOP = """
+    function require(name) { return (lib?.lib ?? lib)[name]; }
+    %s
+    let kept = null, rest = "";
+    const words = new TextDecoder();
+    for await (const part of Deno.stdin.readable) {
+      rest += words.decode(part, {stream: true});
+      for (let end; (end = rest.indexOf("\\n")) >= 0; rest = rest.slice(end + 1)) {
+        const ask = JSON.parse(rest.slice(0, end));
+        let answer;
+        try {
+          if (ask.kept) kept = ask.kept;
+          const how = ask.player
+            ? {type: "player", player: ask.player, output_preprocessed: true}
+            : {type: "preprocessed", preprocessed_player: kept};
+          answer = jsc.default({...how, requests: ask.requests});
+          if (ask.player) kept = answer.preprocessed_player;
+        } catch (error) {
+          answer = {type: "error", error: String(error)};
+        }
+        console.log(JSON.stringify(answer));
+      }
+    }
+    """
+
+    def __init__(self):
+        from yt_dlp_ejs import version
+        from yt_dlp_ejs.yt import solver
+
+        self.deno = shutil.which("deno")
+        if not self.deno:
+            raise Unavailable("only deno can stay")
+        self.script = solver.lib() + self.LOOP % solver.core()
+        self.version = version
+        self.lock = threading.Lock()
+        self.program = None
+        # When the player was fetched, and its number, which the site wants to hear.
+        self.since = 0
+        self.stamp = None
+
+    def ready(self, music):
+        """Has a player in memory. Returns its number."""
+        with self.lock:
+            is_new = 0 <= time.time() - self.since < self.LASTS
+            if not (is_new and self.program and self.program.poll() is None):
+                self.end()
+                self.start()
+                if not self.remember():
+                    self.fetch(music)
+            return self.stamp
+
+    def start(self):
+        # It gets the script as its input, and that is where the questions come from as well, so the
+        # script is in a file. It may do nothing but compute.
+        with tempfile.TemporaryDirectory() as folder:
+            file = pathlib.Path(folder) / "riddles.js"
+            file.write_text(self.script, "utf-8")
+            command = [self.deno, "run", "--no-prompt", "--no-remote", "--no-lock", "--no-config"]
+            self.program = subprocess.Popen(
+                [*command, str(file)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                encoding="utf-8",
+            )
+            # It has read the file once it answers.
+            self.say({"kept": "", "requests": []})
+
+    def end(self):
+        if self.program:
+            self.program.kill()
+            self.program.communicate()
+            self.program = None
+
+    def say(self, ask):
+        watch = threading.Timer(self.LONGEST, self.program.kill)
+        watch.start()
+        try:
+            self.program.stdin.write(json.dumps(ask) + "\n")
+            self.program.stdin.flush()
+            text = self.program.stdout.readline()
+        except OSError:
+            # It ended. That is no broken connection to the site.
+            text = ""
+        finally:
+            watch.cancel()
+        return json.loads(text or "{}")
+
+    def remember(self):
+        """Takes the player from the disk, if there is one that is new enough."""
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            kept = json.loads(self.KEPT.read_text("utf-8"))
+            if kept["version"] == self.version and 0 <= time.time() - kept["since"] < self.LASTS:
+                if self.say({"kept": kept["player"], "requests": []}).get("type") == "result":
+                    self.since, self.stamp = kept["since"], kept["stamp"]
+                    return True
+        return False
+
+    def fetch(self, music):
+        page = music._session.get("https://www.youtube.com/iframe_api").text
+        name = re.search(r"player\\?/([0-9a-f]{8})\\?/", page)[1]
+        address = f"https://www.youtube.com/s/player/{name}/player_ias.vflset/en_US/base.js"
+        code = music._session.get(address).text
+        stamp = int(re.search(r"signatureTimestamp[:=](\d+)", code)[1])
+        made = self.say({"player": code, "requests": []})
+        if not made.get("preprocessed_player"):
+            raise ValueError("the player is of another kind")
+        self.since, self.stamp = time.time(), stamp
+        kept = {"version": self.version, "since": self.since, "stamp": stamp}
+        # Without it the next program fetches it again.
+        with contextlib.suppress(OSError):
+            part = self.KEPT.with_name(f"player-{os.getpid()}.part")
+            part.write_text(json.dumps({**kept, "player": made["preprocessed_player"]}), "utf-8")
+            part.replace(self.KEPT)
+
+    def forget(self):
+        """The site did not keep to an address, so the player may be an old one."""
+        with self.lock:
+            # Not each time, because an address also ends by itself.
+            if time.time() - self.since > 600:
+                self.since = 0
+                with contextlib.suppress(OSError):
+                    self.KEPT.unlink()
+
+    def solve(self, offer):
+        """The address of an offer of the site."""
+        said = dict(urllib.parse.parse_qsl(offer.get("signatureCipher") or ""))
+        address = urllib.parse.urlsplit(said.get("url") or offer["url"])
+        query = dict(urllib.parse.parse_qsl(address.query, keep_blank_values=True))
+        asks = {"n": query.get("n"), "sig": said.get("s")}
+        asks = {name: riddle for name, riddle in asks.items() if riddle}
+        with self.lock:
+            answer = self.say(
+                {"requests": [{"type": name, "challenges": [asks[name]]} for name in asks]}
+            )
+        try:
+            solved = {
+                name: one["data"][asks[name]]
+                for name, one in zip(asks, answer["responses"], strict=True)
+            }
+        except (KeyError, ValueError):
+            self.forget()
+            raise
+        if "n" in solved:
+            query["n"] = solved["n"]
+        if "sig" in solved:
+            query[said.get("sp") or "signature"] = solved["sig"]
+        return address._replace(query=urllib.parse.urlencode(query)).geturl()
+
+
+class Person:
+    """The site as somebody who is signed in sees it, asked with one question for a song."""
+
+    def __init__(self, file):
+        self.music = signed_library(begin_library, file)
+        # They were given the sound that is only for who pays.
+        self.pays = False
+
+    def song_of(self, name):
+        """The song that a music video is of, or None if the site has none."""
+        from ytmusicapi.parsers.watch import parse_watch_playlist
+
+        # Without the songs that would follow, which the library always asks for: 0.2 s and not 1 s.
+        page = self.music._send_request("next", {"videoId": name})
+        found = next(within(page, "playlistPanelRenderer"), {}).get("contents") or []
+        found = parse_watch_playlist(found)
+        shown = next((one for one in found if one.get("videoId") == name), {})
+        other = shown.get("counterpart") or {}
+        is_song = other.get("videoType") == "MUSIC_VIDEO_TYPE_ATV"
+        return track(other) if is_song and shown.get("videoType") != other["videoType"] else None
+
+    def sound(self, riddles, name, second):
+        page = self.music.get_song(name, riddles.ready(self.music))
+        first = "audio/mp4" if second else "audio/webm"
+
+        def worth(offer):
+            rate = offer.get("averageBitrate") or offer.get("bitrate") or 0
+            is_usual = (offer.get("audioTrack") or {}).get("audioIsDefault", True)
+            is_first = offer["mimeType"].startswith(first)
+            # Those with less between loud and quiet have the same numbers otherwise.
+            return is_usual, not offer.get("isDrc"), rate >= RICH, is_first, rate
+
+        offers = [
+            offer
+            for offer in (page.get("streamingData") or {}).get("adaptiveFormats") or []
+            if offer["mimeType"].startswith("audio/") and ("url" in offer or "signatureCipher" in offer)
+        ]
+        best = max(offers, key=worth, default=None)
+        if not best:
+            raise Unavailable("no sound was offered")
+        self.pays = self.pays or worth(best)[2]
+        if not self.pays:
+            # The site cuts off what it gives like this to anybody else.
+            raise Unavailable("nothing better for this account")
+        return {
+            "url": riddles.solve(best),
+            "headers": {"User-Agent": AGENT},
+            "seconds": int((page.get("videoDetails") or {}).get("lengthSeconds") or 0) or None,
+            "loudness": loudness_of(page),
+        }
+
+
 class Stream:
-    """Questions answered by yt-dlp."""
+    """Questions answered by yt-dlp, and for who pays by the site itself where that works."""
 
     LIBRARY = "yt-dlp"
 
@@ -639,6 +879,9 @@ class Stream:
         self.free = {}
         # The file with cookies and when it was made, or None.
         self.cookies = None
+        self.person = None
+        self.riddles = None
+        self.meeting = threading.Lock()
         likely = self.formats(False, False)
         quick = self.kind(likely, self.QUICK)
         self.give_back(quick, self.loader(likely, self.QUICK, None), 0)
@@ -709,19 +952,62 @@ class Stream:
             raise Unavailable("no sound was offered")
         return page
 
+    def meet(self, ask):
+        """The person who is signed in."""
+        with self.meeting:
+            if not self.person:
+                self.person = Person(ask["cookies"][0])
+            return self.person
+
+    def solver(self):
+        """What solves riddles."""
+        with self.meeting:
+            if not self.riddles:
+                self.riddles = Riddles()
+            return self.riddles
+
+    def prepare(self, ask):
+        """Has everything there that the next song of this person needs."""
+        self.know(ask)
+        self.solver().ready(self.meet(ask).music)
+
+    def know(self, ask):
+        """Goes by these cookies from now on."""
+        cookies = ask.get("cookies") and tuple(ask["cookies"])
+        if ask.get("anew") or cookies != self.cookies:
+            with self.meeting:
+                self.cookies = cookies
+                self.person = None
+            self.forget()
+
     def resolve(self, ask):
         formats = self.formats(ask["saver"], ask["second"])
-        cookies = ask.get("cookies") and tuple(ask["cookies"])
-        if ask["anew"] or cookies != self.cookies:
-            self.cookies = cookies
-            self.forget()
+        self.know(ask)
+        if ask["anew"] and self.riddles:
+            self.riddles.forget()
         begun, how = time.monotonic(), []
         took = lambda step: how.append(f"{step} by {time.monotonic() - begun:.2f} s")
-        page = None
+        page = song = None
+        if ask.get("song"):
+            # It plays all the same if this does not work.
+            try:
+                song = self.meet(ask).song_of(ask["name"])
+                took("song of the video" if song else "video without a song")
+            except Exception as error:
+                took(f"song of the video failed ({type(error).__name__})")
+        name = song["id"] if song else ask["name"]
         if ask.get("account"):
             try:
+                found = self.meet(ask).sound(self.solver(), name, ask["second"])
+                took("found at once")
+                return {**found, "song": song, "how": self.told(begun, how)}
+            except Exception as error:
+                if kind_of(error, "resolve") == "offline":
+                    raise
+                took(f"at once failed ({type(error).__name__})")
+            try:
                 rich = self.formats(ask["saver"], ask["second"], rich=True)
-                page = self.look_up(ask["name"], rich, self.FULL)
+                page = self.look_up(name, rich, self.FULL)
             except Exception as error:
                 # The visit may have ended. Most songs are there for everybody.
                 if kind_of(error, "resolve") == "offline":
@@ -730,21 +1016,26 @@ class Stream:
         try:
             # Not if the site refused the same way a moment ago.
             if page is None and ask["quick"]:
-                page = self.look_up(ask["name"], formats, self.QUICK)
+                page = self.look_up(name, formats, self.QUICK)
         except Exception as error:
             if kind_of(error, "resolve") == "offline":
                 raise
             took(f"quick way failed ({type(error).__name__})")
         if page is None:
             # Out here, or what the quick way said would count as a cause if this fails too.
-            page = self.look_up(ask["name"], formats, self.FULL)
+            page = self.look_up(name, formats, self.FULL)
         took("found")
         return {
             "url": page["url"],
             "headers": page.get("http_headers") or {},
             "seconds": page.get("duration"),
-            "how": f"program {begun - STARTED:.2f} s old, " + ", ".join(how),
+            "song": song,
+            "how": self.told(begun, how),
         }
+
+    @staticmethod
+    def told(begun, how):
+        return f"program {begun - STARTED:.2f} s old, " + ", ".join(how)
 
 
 # Errors.

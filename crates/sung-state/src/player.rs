@@ -411,11 +411,31 @@ impl Player {
 
     /// Describes songs as they are now.
     pub(crate) fn renew(&mut self, new: &Renewed) {
+        let mut others = Vec::new();
         for take in self.takes_mut() {
             if let Some(track) = new.get(&take.track.id) {
+                if track.id != take.track.id {
+                    // What sounds already is what it was.
+                    if take.loaded {
+                        continue;
+                    }
+                    others.push(take.key);
+                }
                 take.track = Arc::clone(track);
             }
         }
+        for key in others {
+            let id = self.find(key).map(|take| take.track.id.clone());
+            let level = id.map(|id| self.levels.open(&id));
+            if let (Some(take), Some(level)) = (self.find(key), level) {
+                take.level = level;
+            }
+        }
+    }
+
+    /// The song that is fetched under this number.
+    pub(crate) fn track_of(&mut self, number: u64) -> Option<TrackId> {
+        self.find(number).map(|take| take.track.id.clone())
     }
 
     /// The current song by the name of this playing of it, whether it sounds now, and where it is.
@@ -1013,6 +1033,17 @@ impl Player {
             Ok(sound) => format!("song {key}: {}", sound.how),
             Err(problem) => format!("song {key}: not found, {problem:?}"),
         });
+        if let Some(path) = self.songs.answered(&track, &answer) {
+            if let Some(take) = self.find(key) {
+                take.fetch = Fetch::Here(path);
+                take.whole = true;
+            }
+            self.measure(key);
+            if self.is_now(key) {
+                self.load();
+            }
+            return;
+        }
         let fetch = answer.and_then(|sound| {
             let (length, loudness) = (sound.duration, sound.loudness);
             let fetch = self.songs.download(key, &track, sound);

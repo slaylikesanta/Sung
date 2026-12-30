@@ -398,6 +398,8 @@ pub(crate) struct Sound {
     url: String,
     headers: BTreeMap<String, String>,
     seconds: Option<f64>,
+    loudness: Option<f32>,
+    song: Option<Track>,
     #[serde(default)]
     how: String,
 }
@@ -408,7 +410,8 @@ impl From<Sound> for crate::Sound {
             url: from.url,
             headers: from.headers.into_iter().collect(),
             duration: length(from.seconds),
-            loudness: None,
+            loudness: from.loudness,
+            song: from.song.map(Into::into),
             how: from.how,
         }
     }

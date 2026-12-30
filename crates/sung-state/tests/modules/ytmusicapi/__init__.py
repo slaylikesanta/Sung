@@ -107,6 +107,15 @@ class YTMusic:
             ],
         }
 
+    def _send_request(self, endpoint, body):
+        # A `clip-` is the music video of the `tone-` of the same name.
+        name = body["videoId"]
+        row = {"videoId": name, "videoType": "MUSIC_VIDEO_TYPE_OMV"}
+        if name.startswith("clip-") and not name.endswith("alone"):
+            other = song(name.replace("clip-", "tone-"))
+            row["counterpart"] = {**other, "videoType": "MUSIC_VIDEO_TYPE_ATV"}
+        return {"contents": [{"playlistPanelRenderer": {"contents": [row]}}]}
+
     def get_watch_playlist(self, videoId=None, playlistId=None, radio=False, limit=25):
         if videoId and videoId.startswith("gone"):
             raise YTMusicServerError("No content returned by the server.")

@@ -586,6 +586,7 @@ fn read(answer: &[u8], video: &str, want: Want) -> Result<Sound, Miss> {
     let chosen = choose(&offers, want, length).ok_or(Miss::Strange)?;
     let above_zero = offers.iter().find_map(|offer| offer.loudness_db);
     Ok(Sound {
+        song: None,
         url: chosen.url.clone().unwrap_or_default(),
         headers: headers(),
         duration: length,

@@ -98,6 +98,8 @@ pub struct Sound {
     pub duration: Option<Duration>,
     /// How loud it is as a whole, in LUFS, when the catalogue says so.
     pub loudness: Option<f32>,
+    /// The song that this is the sound of, if a music video was asked for and [`Want::song`].
+    pub song: Option<Track>,
     /// How it was found and how long each step took, for people who look for lost time.
     pub how: String,
 }
@@ -170,6 +172,9 @@ pub struct Want {
     /// [`Sound::loudness`] is wanted, also if it has to be asked for on its own. Nothing waits for
     /// it: it is left out when it is not there with the address.
     pub loudness: bool,
+    /// What is asked for is a music video, and the song it is of is wanted in its place. Only
+    /// somebody who is signed in is told of it.
+    pub song: bool,
 }
 
 /// The catalogue. Dropping it withdraws every question and ends the helper programs.
@@ -589,7 +594,7 @@ impl Catalog {
     /// site refused the last one, `yt-dlp` then answers about a second sooner. Costs nothing
     /// while it is ready.
     pub fn expect_songs(&self) {
-        self.sounds.expect();
+        self.sounds.expect(&self.signed());
     }
 
     /// Makes ready for a search, because the field for its words is on screen: opening a connection
@@ -622,6 +627,11 @@ impl Catalog {
         done: impl FnOnce(Result<Sound, Error>) + Send + 'static,
     ) -> Finding {
         self.sounds.find(video, want, self.signed(), done)
+    }
+
+    /// Whether somebody is signed in, as far as is known here.
+    pub fn is_signed(&self) -> bool {
+        self.cookies.lock().is_some()
     }
 
     /// The cookies as the helpers are told of them: their file and its time, or null.

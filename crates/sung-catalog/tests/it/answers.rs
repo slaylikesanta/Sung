@@ -218,6 +218,7 @@ fn a_sound_address_and_the_format_asked_for() {
         second: true,
         anew: false,
         loudness: false,
+        song: false,
     };
     let sound = wait(|done| catalog.resolve("song0000001", want, done)).unwrap();
     assert!(sound.url.ends_with("[abr<=80][ext=m4a]"), "{}", sound.url);
@@ -401,4 +402,63 @@ fn cookies_in_a_place_without_a_proper_name_are_left_out() {
     let odd: std::ffi::OsString = odd;
     catalog.use_cookies(Some((odd.into(), SystemTime::now())));
     wait(|done| catalog.resolve("song0000001", Want::default(), done)).unwrap();
+}
+
+/// Who pays is asked for as such with one question, and the riddle in the address is solved here.
+#[test]
+fn who_pays_hears_a_song_after_one_question() {
+    let deno = std::process::Command::new("deno").arg("--version").output();
+    if deno.is_err() {
+        eprintln!("skipped: only deno can stay");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = open(dir.path(), modules());
+    let file = dir.path().join("cookies.txt");
+    std::fs::write(&file, ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tgood\n").unwrap();
+    catalog.use_cookies(Some((file, SystemTime::now())));
+    catalog.expect_songs();
+    let find = |second| {
+        let want = Want {
+            second,
+            ..Want::default()
+        };
+        wait(|done| catalog.resolve("paid0000001", want, done)).unwrap()
+    };
+    let sound = find(false);
+    assert_eq!(
+        sound.url,
+        "https://sound.test/webm256000?n=abc&id=1&sig=xyz"
+    );
+    assert_eq!(sound.loudness, Some(-10.0));
+    assert_eq!(sound.duration, Some(Duration::from_secs(212)));
+    assert!(find(true).url.starts_with("https://sound.test/mp4258000?"));
+    let kept = std::fs::read_dir(dir.path()).unwrap();
+    let mut kept = kept.map(|file| file.unwrap().file_name());
+    assert!(kept.any(|name| name == "player.json"), "for the next time");
+}
+
+/// In place of a music video comes the song, if it is wanted and there is one.
+#[test]
+fn the_song_of_a_music_video_is_found_for_who_is_signed_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = open(dir.path(), modules());
+    let file = dir.path().join("cookies.txt");
+    std::fs::write(&file, ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tgood\n").unwrap();
+    let find = |name: &str, song| {
+        let want = Want {
+            song,
+            ..Want::default()
+        };
+        let sound = wait(|done| catalog.resolve(name, want, done)).unwrap();
+        sound
+            .song
+            .map(|song| (song.id.0.to_string(), song.art.is_some()))
+    };
+    assert_eq!(find("clip0000001", true), None, "nobody is signed in");
+    catalog.use_cookies(Some((file, SystemTime::now())));
+    let song = Some(("song0000007".to_owned(), true));
+    assert_eq!(find("clip0000001", true), song);
+    assert_eq!(find("clip0000001", false), None, "it is not wanted");
+    assert_eq!(find("video000001", true), None, "there is none");
 }

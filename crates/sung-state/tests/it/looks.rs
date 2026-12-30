@@ -4,7 +4,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sung_model::{Art, BANDS, Command, Frame, Moving, MovingChoice, Setting, Track};
+use sung_model::{Art, BANDS, Command, Frame, Moving, MovingChoice, Secret, Setting, Track};
 
 use crate::rig::{PATIENCE, Rig, texts, track};
 use crate::server::film;
@@ -216,6 +216,33 @@ fn a_picture_out_of_a_video_gives_way_to_the_cover_of_the_album() {
     assert_eq!(rig.shopping().len(), 3);
     rig.send(Command::Resume);
     rig.until(|now| is_cover(of(&now.player.track).as_ref(), "scene-2"));
+}
+
+/// The account knows which song a music video is of. That is played, with its own cover, also when
+/// the video was heard before and is on the disk.
+#[test]
+fn the_song_itself_is_played_in_place_of_its_music_video() {
+    let mut rig = Rig::new();
+    rig.play_tracks(vec![scene("clip-1")]);
+    rig.until_playing("clip-1");
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    rig.send(Command::SignIn(Secret::new(line)));
+    rig.until(|now| now.sources.cookies.is_some());
+    rig.play_tracks(vec![scene("clip-1"), scene("clip-2"), scene("clip-alone")]);
+    let cover = |name: &str| Some(Art(format!("https://pictures.test/{name}").into()));
+    let now = rig.until_playing("tone-1");
+    assert_eq!(now.player.track.as_ref().unwrap().art, cover("tone-1"));
+    assert_eq!(&*now.queue.items[0].track.id.0, "tone-1");
+    // So is one that was made ready before.
+    let now = rig.until_playing("tone-2");
+    assert_eq!(now.queue.items[1].track.art, cover("tone-2"));
+    // A video without a song is what there is.
+    rig.until_playing("clip-alone");
+    rig.play_tracks(vec![scene("clip-alone")]);
+    rig.until_playing("clip-alone");
+    rig.send(Command::Set(Setting::AlbumCovers(false)));
+    rig.play_tracks(vec![scene("clip-2")]);
+    rig.until_playing("clip-2");
 }
 
 /// A person edits the file while the window is open. What is broken is told, and what was right

@@ -412,6 +412,17 @@ impl Core {
         self.pages.renew(songs);
     }
 
+    /// Puts a song in the place of the music video of it in what is played.
+    pub(super) fn replace(&mut self, number: u64, song: &Track) {
+        if let Some(video) = self.player.track_of(number) {
+            // Not on the pages: somebody's list has the video in it.
+            let new = Renewed::from([(video, Arc::new(song.clone()))]);
+            self.queue.renew(&new);
+            self.undo.renew(&new);
+            self.player.renew(&new);
+        }
+    }
+
     /// Shows a song with a better cover, if one was found.
     pub(super) fn renew(&mut self, song: Option<Arc<Track>>) {
         if let Some(song) = song {

@@ -48,6 +48,8 @@ pub(crate) struct Sounds {
     /// The site did not lead to the last song, so the helper is likely to be needed for the next.
     missed: Arc<AtomicBool>,
     threads: Threads,
+    /// The wish that the helper gets ready, which would be withdrawn with this.
+    preparing: Mutex<Option<Ticket>>,
     helpers: Arc<Helpers>,
 }
 
@@ -71,13 +73,20 @@ impl Sounds {
             missed: Arc::new(AtomicBool::new(site.is_none())),
             site: site.map(Arc::new),
             threads: Threads::default(),
+            preparing: Mutex::default(),
             helpers,
         }
     }
 
-    /// Starts the helper if it is likely to be needed for the next song.
-    pub(crate) fn expect(&self) {
-        if self.missed.load(Ordering::Relaxed) {
+    /// Starts the helper if it is likely to be needed for the next song. For somebody who is signed
+    /// in it is, and gets everything ready.
+    pub(crate) fn expect(&self, cookies: &Value) {
+        if !cookies.is_null() {
+            let question = json!({"op": "prepare", "cookies": cookies});
+            // If it did not work, the first song takes longer.
+            let ticket = self.helpers.stream.ask(question, RESOLVE, |_| {});
+            *self.preparing.lock() = Some(ticket);
+        } else if self.missed.load(Ordering::Relaxed) {
             self.helpers.stream.warm();
         }
     }
@@ -101,7 +110,7 @@ impl Sounds {
             cancel: finding.cancel.clone(),
             asked: Arc::clone(&finding.asked),
         };
-        if question.with_account() {
+        if question.with_account() || question.with_song() {
             // Only there the site hears who asks. It is needed for the next song as well.
             self.missed.store(true, Ordering::Relaxed);
             question.ask_helper(true, done);
@@ -200,21 +209,28 @@ impl Question {
         !(self.cookies.is_null() || self.want.saver || self.want.anew)
     }
 
+    /// Whether to ask for the song that a music video is of.
+    fn with_song(&self) -> bool {
+        self.want.song && !(self.cookies.is_null() || self.want.anew)
+    }
+
     /// Has `yt-dlp` find the song. `quick` lets it try the way first that asks for no JavaScript.
     ///
     /// It does not say how loud a song is. That is asked for beside it, which takes less time, and
     /// goes into the answer if it is there by then.
     fn ask_helper(self, quick: bool, done: impl FnOnce(Result<Sound, Error>) + Send + 'static) {
-        let account = self.with_account();
+        let (account, song) = (self.with_account(), self.with_song());
         let Want {
             saver,
             second,
             anew,
             loudness,
+            song: _,
         } = self.want;
         let question = json!({
             "op": "resolve", "name": self.video, "saver": saver, "second": second, "anew": anew,
             "cookies": self.cookies, "quick": quick, "account": account,
+            "song": song,
         });
         let said = Arc::new(Mutex::new(None));
         let heard = Arc::clone(&said);
@@ -230,9 +246,14 @@ impl Question {
             }));
         }
         asked.push(self.helpers.stream.ask(question, RESOLVE, move |answer| {
-            done(answer.and_then(read).map(|sound: wire::Sound| Sound {
-                loudness: heard.lock().filter(|loudness: &f32| loudness.is_finite()),
-                ..sound.into()
+            done(answer.and_then(read).map(|sound: wire::Sound| {
+                let mut sound = Sound::from(sound);
+                if sound.song.is_none() {
+                    // What was heard is about the video.
+                    sound.loudness = sound.loudness.or(*heard.lock());
+                }
+                sound.loudness = sound.loudness.filter(|loudness| loudness.is_finite());
+                sound
             }));
         }));
     }
