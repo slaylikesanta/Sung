@@ -120,6 +120,10 @@ class YTMusic:
         }[filter]
 
     def get_home(self, limit):
+        if "SID=" in self.cookie:
+            if "SID=good" not in self.cookie:
+                raise KeyError("contents")
+            return [{"title": "For you", "contents": [ALBUM]}]
         shown = {"title": "Hits", "playlistId": "RDCLAKhits", "description": "A, B"}
         return [
             {"title": "Mixed", "contents": [ALBUM, {**shown, "thumbnails": []}, PODCAST]},
@@ -192,6 +196,10 @@ class YTMusic:
             raise YTMusicServerError("No content returned by the server.")
         song = {"videoId": "song0000003", "title": "Next", "length": "3:05"}
         song = {**song, "artists": [MILES], "thumbnail": pictures("next")}
+        if radio and "SID=" in self.cookie:
+            if "SID=good" not in self.cookie:
+                raise KeyError("contents")
+            song["title"] = "Next for you"
         lyrics = None if videoId == "instrumental" else "MPLYt" + str(videoId)
         return {"tracks": [{**song, "videoId": videoId}, song], "lyrics": lyrics}
 

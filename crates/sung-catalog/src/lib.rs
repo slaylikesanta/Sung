@@ -279,13 +279,57 @@ impl Catalog {
         slot.into()
     }
 
-    /// The shelves on Home.
+    /// Asks for what the site chooses for the person who is signed in, which the helper does. If it
+    /// cannot, or their visit is over, the site is asked by `way` for what it chooses for anybody.
+    /// Without somebody who is signed in this is [`Self::ask`].
+    fn ask_for_them<T: 'static>(
+        &self,
+        mut question: Value,
+        read: Read<T>,
+        way: impl FnOnce(&Site, &Cancel) -> Result<T, Trouble> + Send + 'static,
+        done: impl FnOnce(Result<T, Error>) + Send + 'static,
+    ) -> Ticket {
+        let cookies = self.signed();
+        if cookies.is_null() {
+            let way =
+                |site: &Site, cancel: &Cancel, give: &mut dyn FnMut(T)| way(site, cancel).map(give);
+            return self.ask(question, read, way, only(done));
+        }
+        if let Value::Object(fields) = &mut question {
+            fields.insert("cookies".to_owned(), cookies);
+        }
+        let direct = self.site.as_ref();
+        let direct = direct.map(|direct| (direct.hand(), Arc::clone(&direct.site)));
+        let slot = Arc::new(Slot::default());
+        let of = Arc::clone(&slot);
+        slot.hand_over(|| {
+            self.helpers.browse.ask(question, PAGE, move |answer| {
+                let error = match answer.and_then(read) {
+                    // Nobody else is answered then either.
+                    Err(error) if !matches!(error, Error::Offline | Error::Busy) => error,
+                    found => return done(found),
+                };
+                let Some((hand, site)) = direct else {
+                    return done(Err(error));
+                };
+                hand.start(move || {
+                    let found = way(&site, &of.cancel);
+                    if !of.cancel.is_cancelled() {
+                        done(found.map_err(|trouble| trouble.settled().unwrap_or(error)));
+                    }
+                });
+            })
+        });
+        slot.into()
+    }
+
+    /// The shelves on Home: those for the person who is signed in, or for anybody.
     pub fn home(&self, done: impl FnOnce(Result<Vec<Shelf>, Error>) + Send + 'static) -> Ticket {
-        self.ask(
+        self.ask_for_them(
             json!({"op": "home"}),
             |answer| read(answer).map(|shelves: Vec<wire::Shelf>| wire::all(shelves)),
-            |site, cancel, give| pages::home(site, cancel).map(give),
-            only(done),
+            pages::home,
+            done,
         )
     }
 
@@ -463,18 +507,18 @@ impl Catalog {
         )
     }
 
-    /// Songs like this one, without it.
+    /// Songs like this one, without it, and with the taste of the person who is signed in.
     pub fn radio(
         &self,
         video: &str,
         done: impl FnOnce(Result<Vec<Arc<Track>>, Error>) + Send + 'static,
     ) -> Ticket {
         let name = video.to_owned();
-        self.ask(
+        self.ask_for_them(
             named("radio", video),
             |answer| read(answer).map(|tracks: wire::Rows<wire::Track>| wire::songs(tracks.0)),
-            move |site, cancel, give| pages::radio(site, &name, cancel).map(give),
-            only(done),
+            move |site, cancel| pages::radio(site, &name, cancel),
+            done,
         )
     }
 

@@ -372,3 +372,22 @@ fn what_is_in_an_account_is_in_the_library_until_one_signs_out() {
     let now = rig.until(|now| liked(now) == 1);
     assert!(now.library.online.is_empty());
 }
+
+/// Home is the one of whoever is signed in, and nobody else sees it afterwards.
+#[test]
+fn home_is_chosen_for_who_is_signed_in() {
+    let mut rig = Rig::new();
+    let theirs = |now: &Snapshot| match now.page(&PageRequest::Home) {
+        Some(Loadable::Ready(PageBody::Home(shelves))) => {
+            Some(shelves.iter().any(|shelf| shelf.title.ends_with("for you")))
+        }
+        _ => None,
+    };
+    rig.send(Command::Open(PageRequest::Home));
+    rig.until(|now| theirs(now) == Some(false));
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    rig.send(Command::SignIn(Secret::new(line)));
+    rig.until(|now| theirs(now) == Some(true));
+    rig.send(Command::ForgetCookies);
+    rig.until(|now| theirs(now) == Some(false));
+}

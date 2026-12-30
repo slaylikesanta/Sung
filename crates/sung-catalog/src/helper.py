@@ -191,6 +191,14 @@ def collections(items):
     return each(collection, items)
 
 
+def shelves(rows):
+    """The shelves of Home that have a group on them."""
+    found = (
+        {"title": row.get("title") or "", "items": collections(row.get("contents"))} for row in rows
+    )
+    return [shelf for shelf in found if shelf["items"]]
+
+
 def show(item):
     """A podcast, which is a playlist with a page of its own."""
     name = item.get("browseId") or item.get("podcastId")
@@ -309,11 +317,10 @@ class Browse:
         return {**found, "next": goes_on}
 
     def home(self, ask):
-        shelves = (
-            {"title": shelf.get("title") or "", "items": collections(shelf.get("contents"))}
-            for shelf in self.music.get_home(limit=8)
-        )
-        return [shelf for shelf in shelves if shelf["items"]]
+        if ask.get("cookies"):
+            # What it finds for this person comes after what they heard last, so more is asked for.
+            return shelves(self.signed(ask, lambda music: music.get_home(limit=20)))
+        return shelves(self.music.get_home(limit=8))
 
     def search(self, ask):
         query, wanted, after = ask["query"], ask["filter"], ask["after"]
@@ -506,7 +513,8 @@ class Browse:
         return (same or found)[0]
 
     def radio(self, ask):
-        page = self.music.get_watch_playlist(ask["name"], radio=True, limit=30)
+        find = lambda music: music.get_watch_playlist(ask["name"], radio=True, limit=30)
+        page = self.signed(ask, find) if ask.get("cookies") else find(self.music)
         return [song for song in tracks(page["tracks"]) if song["id"] != ask["name"]]
 
     def loudness(self, ask):

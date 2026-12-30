@@ -6,7 +6,8 @@ use std::time::{Duration, SystemTime};
 use sung_catalog::{Error, Want};
 use sung_model::{CollectionKind, More, SearchFilter, View};
 
-use crate::{modules, open, wait};
+use crate::site::{Reply, Site, real};
+use crate::{modules, open, open_at, wait};
 
 #[test]
 fn a_search_brings_a_bit_of_everything() {
@@ -354,6 +355,38 @@ fn what_is_in_an_account_is_there_for_whom_it_belongs_to() {
     assert_eq!((rest.what.tracks.len(), rest.next), (4900, None));
     assert_eq!(&*rest.what.tracks[0].id.0, "song0000100");
     assert_eq!(mine(View::Genres, None).unwrap_err(), Error::Unavailable);
+}
+
+/// Home and what plays after a song are chosen for who is signed in. Once their visit is over they
+/// get what anybody gets, and no error.
+#[test]
+fn what_is_recommended_is_for_who_is_signed_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let site = Site::new(|ask| match &*ask.name {
+        "browse FEmusic_home" => Reply::Json(real("home")),
+        "play aGCdLKXNF3w" if ask.is_radio => Reply::Json(real("radio")),
+        _ => Reply::Json(r#"{"continuationContents":{}}"#.into()),
+    });
+    let catalog = open_at(&site, dir.path(), Some(modules()));
+    let file = dir.path().join("cookies.txt");
+    let sign = |word: &str| {
+        let line = format!(".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\t{word}\n");
+        std::fs::write(&file, line).unwrap();
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(word.len() as u64);
+        catalog.use_cookies(Some((file.clone(), at)));
+    };
+    let home = || wait(|done| catalog.home(done)).unwrap();
+    let radio = || wait(|done| catalog.radio("aGCdLKXNF3w", done)).unwrap();
+    let (anybody, songs) = (home(), radio());
+    sign("good");
+    let theirs = home();
+    assert_eq!(theirs.len(), 1);
+    assert_eq!(&*theirs[0].title, "For you");
+    assert_eq!(&*radio()[0].title, "Next for you");
+    sign("ended");
+    assert_eq!((home(), radio()), (anybody.clone(), songs.clone()));
+    catalog.use_cookies(None);
+    assert_eq!((home(), radio()), (anybody, songs));
 }
 
 /// Whoever has a home directory with such a name does not get in, but has music.

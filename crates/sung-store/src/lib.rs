@@ -275,7 +275,7 @@ pub struct SavedFind {
 }
 
 /// Home as the catalogue showed it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedHome {
     /// When, in seconds since 1970.
     pub at: u64,

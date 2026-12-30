@@ -29,7 +29,7 @@ def album(name):
 
 class YTMusic:
     def __init__(self, requests_session, auth=None):
-        pass
+        self.is_signed = bool(auth)
 
     def get_library_playlists(self, limit):
         return [{"title": "Mine", "playlistId": "PLmine", "thumbnails": []}]
@@ -60,6 +60,8 @@ class YTMusic:
                 title = file.read()
             if not title:
                 return []
+        if self.is_signed:
+            title = f"{title} for you"
         # One shelf for each line.
         return [{"title": line, "contents": [album("MPREb_1")]} for line in title.split("\n")]
 

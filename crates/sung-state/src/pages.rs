@@ -422,9 +422,10 @@ impl Pages {
     /// Forgets what may depend on who is signed in to the catalogue: nothing of it is to stay for
     /// the next one.
     pub(crate) fn account_changed(&mut self, store: &Store) {
-        let is_theirs = |request: &PageRequest| {
-            matches!(request, PageRequest::Collection(id)
-                if id.kind == CollectionKind::OnlinePlaylist)
+        let is_theirs = |request: &PageRequest| match request {
+            PageRequest::Home => true,
+            PageRequest::Collection(id) => id.kind == CollectionKind::OnlinePlaylist,
+            _ => false,
         };
         self.drop_pages(Source::YouTube, is_theirs, store);
     }

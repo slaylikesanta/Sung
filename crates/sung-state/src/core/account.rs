@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use sung_model::{Edit, NoticeKind, PageRequest, Source, Track, View};
+use sung_store::SavedHome;
 
 use super::{Core, counted};
 use crate::account::{Account, Then, VIEWS};
@@ -30,6 +31,8 @@ impl Core {
     /// There is another account now, or none. Nothing of the one before is to stay.
     pub(super) fn account_changed(&mut self) {
         self.account = Account::default();
+        // Home was chosen for them. The next one is saved when it is there.
+        self.store.save_home(&SavedHome::default());
         self.pages.account_changed(&self.store);
         self.show_library();
         self.look_at_account();
