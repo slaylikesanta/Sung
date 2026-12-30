@@ -12,6 +12,7 @@
 //! downloads and lyrics run on threads of their own, sound is `sung-audio`'s. Each is owned by
 //! what asked for it and ends when that is dropped.
 
+mod account;
 mod art;
 mod bench;
 mod blending;

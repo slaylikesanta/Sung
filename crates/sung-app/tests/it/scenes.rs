@@ -1485,12 +1485,6 @@ pub(crate) const SCENES: &[Scene] = &[
         set: |settings| settings.high_contrast = true,
         steps: &[],
     },
-    Scene {
-        name: "home-solid",
-        state: State::Playing,
-        set: |settings| settings.glass = 0,
-        steps: &[],
-    },
     scene("settings", State::Playing, &[Ctrl(',')]),
     scene("sound", State::Playing, SOUND),
     Scene {
@@ -1712,7 +1706,6 @@ pub(crate) fn act(runtime: &mut Runtime<App>, step: Step) -> Result<f64, String>
         Step::Desktop => {
             runtime.set_system_increased_contrast(true);
             runtime.set_system_reduced_motion(true);
-            runtime.set_system_reduced_transparency(true);
         }
         Wait(seconds) => return Ok(seconds),
     }

@@ -169,6 +169,12 @@ impl App {
         // way, covers above all, is to be what that one wants.
         let part = now / size;
         self.scale.set(self.first.scale(scale / part));
+        // Rune says where the window's own buttons end in points of the view. Under them it is the
+        // same distance on the screen at every size of the interface.
+        if self.immersive {
+            let lights = cx.titlebar_inset() * part;
+            self.lights.set([lights, metrics::LIGHTS_FOOT / size]);
+        }
         (window.0 * part, window.1 * part)
     }
 

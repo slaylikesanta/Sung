@@ -55,8 +55,7 @@ fn what_is_offered_is_what_there_is() {
     assert!(rig.has("colour desktop") && !rig.has("colour 123456"));
 }
 
-/// Play takes the colour in every case but the plain one, a switch only what the person chose,
-/// and the page behind them never.
+/// Play, switches and the page behind them take the colour in every case but the plain one.
 #[test]
 fn the_colour_goes_where_it_belongs() {
     let looks = |colour, desktop| {
@@ -68,13 +67,14 @@ fn the_colour_goes_where_it_belongs() {
     };
     let [play, switch, page] = looks(Colour::Plain, Some(0x43_a047));
     let cover = looks(Colour::Cover, None);
-    assert!(cover[0] != play && cover[1] == switch, "{cover:?}");
+    assert!(cover[0] != play && cover[1] != switch, "{cover:?}");
+    assert_ne!(cover[2], page);
     for chosen in [
         looks(Colour::Own(0xb1_2c25), None),
         looks(Colour::Desktop, Some(0x43_a047)),
     ] {
         assert!(chosen[0] != play && chosen[1] != switch, "{chosen:?}");
-        assert_eq!(chosen[2], page);
+        assert_ne!(chosen[2], page);
     }
     // Windows and macOS always have one.
     let without = looks(Colour::Desktop, None);
@@ -187,6 +187,8 @@ fn colours_of_ones_own_dress_the_window() {
         },
         ..OwnColours::default()
     };
+    paint(&rig, Colour::Plain, None);
+    rig.wait(0.2);
     let plain = rig.runtime().state.theme();
     rig.engine.change(|now| now.own_colours = Some(own));
     rig.wait(0.2);

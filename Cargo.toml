@@ -77,6 +77,7 @@ objc2-core-audio = { version = "0.3", default-features = false, features = ["Aud
 objc2-core-audio-types = { version = "0.3", default-features = false, features = ["CoreAudioBaseTypes", "bitflags"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std"] }
 objc2-media-player = { version = "0.3", default-features = false, features = ["std"] }
 parking_lot = "0.13"
 # The copy that cpal brings along anyway.

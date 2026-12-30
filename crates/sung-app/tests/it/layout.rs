@@ -120,3 +120,16 @@ fn a_low_window_begins_folded() {
     // Without a song there is nothing to stand beside.
     assert!(!Layout::new(420.0, 600.0, Open::default()).folded);
 }
+
+/// Without a title bar the window's own buttons stand on the content. Beside the rail the panes
+/// reach the top as before, and without one they begin under the buttons.
+#[test]
+fn panes_of_a_compact_window_begin_under_its_own_buttons() {
+    let buttons = [70.0, 48.0];
+    for (width, top) in [(400.0, 48.0), (1200.0, 8.0)] {
+        let bare = Layout::new(width, 800.0, Open::default());
+        let under = bare.beneath(buttons);
+        assert_eq!((under.top, under.gutter), (top, bare.gutter), "at {width}");
+        assert_eq!(bare.beneath([0.0; 2]), bare, "at {width}");
+    }
+}

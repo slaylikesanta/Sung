@@ -1,5 +1,6 @@
 //! What the engine does with each message.
 
+mod account;
 mod found;
 mod library;
 mod server;
@@ -15,13 +16,14 @@ use std::time::{Duration, Instant, SystemTime};
 use sung_audio::Pace;
 use sung_catalog::Sound;
 use sung_model::{
-    Collection, CollectionId, Command, Desk, Fact, Link, NoticeKind, Origin, PageBody, PageRequest,
-    Player as PlayerView, Problem, Question, QueueItem, Repeat, Scene, Setting, Settings, Shape,
-    Sleep, Snapshot, Source, Sources, StartPage, Status, Track, TrackId, Unwanted,
+    Collection, CollectionId, Command, Desk, Fact, Library, Link, NoticeKind, Origin, PageBody,
+    PageRequest, Player as PlayerView, Problem, Question, QueueItem, Repeat, Scene, Setting,
+    Settings, Shape, Sleep, Snapshot, Source, Sources, StartPage, Status, Track, TrackId, Unwanted,
 };
 use sung_store::{Event, Place, Report, Saved, SavedPlayer, Sight, Store};
 
 use crate::Artwork;
+use crate::account::Account;
 use crate::cider::Cider;
 use crate::cookies::Cookies;
 use crate::errands::{self, Errands};
@@ -184,8 +186,10 @@ pub(crate) struct Crew {
 pub(crate) struct Core {
     /// First, so that dropping this withdraws its question before `pages` waits for the answer.
     pending: Option<Pending>,
-    /// The same goes for these three.
+    /// The same goes for these four.
     rest: Option<Rest>,
+    /// What is in the account at YouTube.
+    account: Account,
     link: Option<Leading>,
     /// What somebody asked for by its words or its address.
     wanted: Option<Wanted>,
@@ -198,6 +202,8 @@ pub(crate) struct Core {
     progress: Progress,
     queue: PlayQueue,
     pages: Pages,
+    /// The library as it is kept, without what is in the account.
+    library: Arc<Library>,
     follows: Follows,
     words: Words,
     radio: Radio,
@@ -286,6 +292,7 @@ impl Core {
         let mut core = Self {
             pending: None,
             rest: None,
+            account: Account::default(),
             link: None,
             wanted: None,
             player,
@@ -296,6 +303,7 @@ impl Core {
             progress: Progress::default(),
             queue,
             pages,
+            library: Arc::clone(&view.library),
             follows,
             words,
             radio,
@@ -330,6 +338,7 @@ impl Core {
         core.store.keep_settings(settings);
         core.start_cider();
         core.look_at_colours();
+        core.look_at_account();
         core.set_volume();
         let at = core.saved.position;
         if let Some(row) = core.current_row() {
@@ -533,6 +542,7 @@ impl Core {
                     self.expect_pictures();
                 }
                 self.pages.open(request, &self.store);
+                self.look_at_account();
                 self.player.songs().expect();
                 self.player.fetch_ahead();
                 if self.cider.is_worth_a_look()
@@ -1082,6 +1092,9 @@ impl Core {
                 self.store.save_explored(explored);
             }
         }
+        let Some(answer) = self.of_account(number, answer) else {
+            return;
+        };
         if self.rest.take_if(|rest| rest.number == number).is_some() {
             match answer {
                 Ok(found) => self.queue.append_rest(pages::rows(&found.body).to_vec()),

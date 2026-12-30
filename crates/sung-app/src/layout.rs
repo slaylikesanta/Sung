@@ -58,8 +58,13 @@ pub struct Layout {
     pub height: f32,
     /// The width of the rail. 0 when the navigation floats.
     pub rail: f32,
-    /// The space between the panes and the window's edges, above, below and to the right.
+    /// The space between the panes and the window's edges, below and to the right.
     pub gutter: f32,
+    /// The same above. A compact window has no rail beside the panes, so they begin under the
+    /// window's own buttons where those stand on the content.
+    pub top: f32,
+    /// Where the window's own buttons at its top left end, or 0 where none stand on the content.
+    pub lights: f32,
     /// The list pane.
     pub list: Option<Span>,
     /// The main pane.
@@ -177,6 +182,8 @@ impl Layout {
             height,
             rail,
             gutter,
+            top: gutter,
+            lights: 0.0,
             list,
             main,
             side,
@@ -186,6 +193,21 @@ impl Layout {
             folded,
             bar_bottom,
         }
+    }
+
+    /// The same with the window's own buttons on the content, which end at `right` and `foot`.
+    #[must_use]
+    pub fn beneath(mut self, [right, foot]: [f32; 2]) -> Self {
+        self.lights = right;
+        if right > 0.0 && self.compact() {
+            self.top = foot;
+        }
+        self
+    }
+
+    /// How high the panes are.
+    pub(crate) fn pane_height(&self) -> f32 {
+        self.height - self.top - self.gutter
     }
 
     /// The room to leave under a page for what floats there. It does not change when scrolling

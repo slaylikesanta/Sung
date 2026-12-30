@@ -674,7 +674,11 @@ fn playlists(app: &App, margin: f32) -> El {
         _ => app.beside(),
     };
     let beside = app.layout.get().list.is_some();
-    let list: Arc<[Entry]> = filing::entries(library, &[]).into();
+    let mut list = filing::entries(library, &[]);
+    // Those of the account at YouTube come last. They are in no folder.
+    let online = library.online.iter();
+    list.extend(online.map(|group| Entry::List(group.clone(), None)));
+    let list: Arc<[Entry]> = list.into();
     let (keys, labels) = (Arc::clone(&list), Arc::clone(&list));
     let rows = rows(
         "playlists",
@@ -710,7 +714,11 @@ fn playlists(app: &App, margin: f32) -> El {
                             &key,
                             group,
                         );
-                        filing::filed(row, group, *folder)
+                        if group.id.kind == CollectionKind::OnlinePlaylist {
+                            row
+                        } else {
+                            filing::filed(row, group, *folder)
+                        }
                     }
                     None => {
                         let group = liked_songs();
@@ -736,7 +744,8 @@ fn playlists(app: &App, margin: f32) -> El {
             },
         },
     );
-    let none = library.playlists.is_empty().then(|| {
+    let is_none = library.playlists.is_empty() && library.online.is_empty();
+    let none = is_none.then(|| {
         let new = Button::new(t, "first playlist", "New playlist", Look::Tonal)
             .glyph(&PLUS)
             .build()

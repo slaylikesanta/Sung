@@ -310,7 +310,9 @@ fn wheel(t: &Theme, picking: &Picking) -> El {
         .size(WHEEL - 2.0 * OVER, WHEEL - 2.0 * OVER)
         .radius(WHEEL * 0.5)
         .conic_gradient([0.5, 0.5], 0.0, &*HUES);
-    let theme = Theme::neutral(t.dark, t.high_contrast).with_accent(Rgb::from_u32(picking.rgb));
+    let theme = Theme::neutral(t.dark, t.high_contrast)
+        .with_palette(Rgb::from_u32(picking.rgb))
+        .with_accent(Rgb::from_u32(picking.rgb));
     let sample = el()
         .size(SAMPLE, SAMPLE)
         .radius(shape::LARGE)
@@ -438,7 +440,7 @@ pub(crate) fn dialog_of(app: &App, picking: &Picking) -> El {
     let plain = Theme::neutral(t.dark, t.high_contrast);
     let last = app.now.settings.stage.recent_colours.iter().map(|rgb| {
         let rgb = *rgb;
-        let ink = plain.with_accent(Rgb::from_u32(rgb));
+        let ink = plain.with_palette(Rgb::from_u32(rgb));
         let name = format!("#{rgb:06X}");
         let key = format!("last {rgb:06x}");
         swatch(

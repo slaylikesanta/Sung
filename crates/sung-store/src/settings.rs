@@ -58,10 +58,11 @@ fn understood(text: &str) -> Result<(Settings, DocumentMut), toml_edit::de::Erro
     let mut document = text.parse::<DocumentMut>()?;
     // Before there was more than one colour this was a switch.
     if let Some(old) = document.remove("cover_colour")
-        && old.as_bool() == Some(true)
+        && let Some(on) = old.as_bool()
         && !document.contains_key("colour")
     {
-        document.insert("colour", toml_edit::value("cover"));
+        let colour = if on { "cover" } else { "plain" };
+        document.insert("colour", toml_edit::value(colour));
     }
     let settings: Settings = toml_edit::de::from_document(document.clone())?;
     Ok((settings.bounded(), document))

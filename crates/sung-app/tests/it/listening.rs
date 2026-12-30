@@ -285,6 +285,41 @@ fn cookies_that_were_brought_can_be_removed() {
     rig.asked();
     rig.click("settings cookies");
     assert_eq!(rig.asked(), [Command::ForgetCookies]);
+    // The page where one signs in is only offered to who is not.
+    assert!(!rig.has("settings sign in"));
+}
+
+/// The playlists of an account at YouTube are the last in the library, and open like the others.
+#[test]
+fn the_playlists_of_an_account_follow_those_kept_here() {
+    let mut rig = Rig::new(State::Playing, TALL);
+    rig.click("rail Library");
+    rig.wait(0.6);
+    let mut theirs = sung_testkit::collection(sung_model::CollectionKind::OnlinePlaylist, 0);
+    theirs.title = "From the account".into();
+    let id = theirs.id.clone();
+    rig.engine.change(|now| {
+        let library = Arc::make_mut(&mut now.library);
+        library.playlists = library.playlists.iter().take(2).cloned().collect();
+        library.online = [theirs].into();
+    });
+    rig.wait(0.6);
+    assert!(!rig.has("source YouTube"));
+    let key = format!("list {:?} {}", id.kind, id.id);
+    assert!(rig.has(&key), "{key}");
+    rig.click(&key);
+    rig.wait(0.6);
+    let page = Command::Open(sung_model::PageRequest::Collection(id));
+    assert!(rig.engine.asked().contains(&page));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn signing_in_is_offered_in_settings() {
+    let mut rig = Rig::new(State::Playing, TALL);
+    rig.ctrl(Key::Command(','));
+    rig.wait(0.6);
+    assert!(rig.has("settings sign in"));
 }
 
 /// The desktop's dialog is asked for, and what was chosen in it is sent. Without a choice

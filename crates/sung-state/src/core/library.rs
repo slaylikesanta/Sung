@@ -12,6 +12,7 @@ use sung_model::{
 use sung_store::{Brought, Edited, Event, Marks, SavedSession, Songs, What};
 
 use super::{Core, copied};
+use crate::cookies;
 use crate::errands::Done;
 use crate::facts::Known;
 use crate::local;
@@ -99,6 +100,8 @@ impl Core {
         for (what, avoided) in &self.avoiding {
             avoid_in(&mut library, what, *avoided);
         }
+        self.library = library;
+        let library = self.account.with(&self.library);
         self.view.library = Arc::clone(&library);
         self.pages.library_changed(library, songs, &self.store);
         self.facts_changed(|question| {
@@ -114,6 +117,7 @@ impl Core {
         let Some(edit) = self.edit_server(edit) else {
             return;
         };
+        self.say_what_stays(&edit);
         match edit {
             Edit::DeletePlaylist(id) => {
                 let mut playlists = self.view.library.playlists.iter();
@@ -141,7 +145,8 @@ impl Core {
         let name = Arc::clone(what.name());
         self.store.edit(Edit::Avoid(what.clone(), avoided));
         // It counts at once. The library says so only when it is written, and a radio is quicker.
-        let has_room = avoid_in(&mut self.view.library, &what, avoided);
+        let has_room = avoid_in(&mut self.library, &what, avoided);
+        self.view.library = self.account.with(&self.library);
         if has_room {
             self.avoiding.retain(|(other, _)| other.key() != what.key());
             self.avoiding.push((what.clone(), avoided));
@@ -359,8 +364,19 @@ impl Core {
             Command::DisconnectListens => self.listens.forget(&self.store),
             Command::SendListens => self.listens.send_now(),
             Command::UseCookies(file) => self.errands.read_cookies(file),
+            Command::SignIn(text) => {
+                let done = cookies::pick(text.reveal())
+                    .map_err(|why| format!("YouTube did not sign you in: {why}"))
+                    .and_then(|text| self.cookies.take(&text));
+                if done.is_ok() {
+                    self.notices.say(NoticeKind::Done, "Signed in to YouTube");
+                    self.account_changed();
+                }
+                self.refuse(done);
+            }
             Command::ForgetCookies => {
                 let done = self.cookies.forget();
+                self.account_changed();
                 self.refuse(done);
             }
             Command::MoveCover(track, choice) => {
@@ -544,6 +560,7 @@ impl Core {
             }
             Done::Cookies(text) => {
                 let done = self.cookies.take(&text);
+                self.account_changed();
                 self.refuse(done);
             }
             Done::Emptied => {
@@ -642,6 +659,7 @@ impl Core {
         let queue = self.queue.view().items;
         let pages = self.pages.view();
         let songs = self.pages.songs();
+        let liked = Arc::clone(&self.view.library.liked);
         let played = self.player.track().cloned();
         let trims = self.player.trims();
         let stars = Arc::clone(&self.view.library.stars);
@@ -657,6 +675,7 @@ impl Core {
                 .find(is_it)
                 .or_else(|| queue.iter().map(|item| &item.track).find(is_it))
                 .or_else(|| songs.iter().find(is_it))
+                .or_else(|| liked.iter().find(is_it))
                 .or_else(|| open.flatten().find(is_it));
             let trim = trims.iter().find(|(other, _)| other == id);
             Known {

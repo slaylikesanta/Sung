@@ -12,12 +12,19 @@ use crate::parts::picture;
 use crate::picking;
 use crate::settings::{Entry, row_key};
 
+/// The colour Material's baseline scheme is made from.
+const BASELINE: u32 = 0x67_50a4;
+/// How many palettes are kept: the window, the page and the cover, each in the colours of this song
+/// and of the last.
+const KEPT: usize = 8;
+
 /// The colour in effect, if there is one, and whether the person chose it. `cover` is that of the
 /// song that is on, and what is written down differs between a `dark` window and a light one.
 pub(crate) fn source(app: &App, cover: Option<Rgb>, dark: bool) -> Option<(Rgb, bool)> {
     match app.now.settings.colour {
         Colour::Plain => None,
-        Colour::Cover => cover.map(|cover| (cover, false)),
+        // Without a cover, or with one in greys, it is Material's own colour.
+        Colour::Cover => Some((cover.unwrap_or_else(|| Rgb::from_u32(BASELINE)), false)),
         Colour::Own(rgb) => Some((Rgb::from_u32(rgb), true)),
         Colour::Desktop => app.desktop_colour().map(|rgb| (Rgb::from_u32(rgb), true)),
         Colour::File => {
@@ -62,18 +69,35 @@ pub(crate) fn wear(app: &App, theme: &Theme, cover: Option<Rgb>) -> Theme {
             shades.text.map(Rgb::from_u32),
         )
     });
-    match source(app, cover, theme.dark) {
-        Some((seed, true)) => theme.with_accent(seed),
-        Some((seed, false)) => theme.with_cover(seed),
-        None => theme,
+    let Some((seed, chosen)) = source(app, cover, theme.dark) else {
+        return theme;
+    };
+    // Surfaces that were written down are kept.
+    if written.is_some() {
+        return theme.with_accent(seed);
     }
+    let mut kept = app.palettes.borrow_mut();
+    if let Some((_, _, found)) = kept
+        .iter()
+        .find(|(of, from, _)| *of == seed && *from == theme)
+    {
+        return *found;
+    }
+    let made = theme.with_palette(seed);
+    // A colour the person chose keeps its strength, or a deep red would come out as brown.
+    let made = if chosen { made.with_accent(seed) } else { made };
+    if kept.len() >= KEPT {
+        kept.remove(0);
+    }
+    kept.push((seed, theme, made));
+    made
 }
 
 /// What a choice is called.
 fn name(colour: Colour) -> &'static str {
     match colour {
         Colour::Plain => "None",
-        Colour::Cover => "From the cover, for play and the seek bar",
+        Colour::Cover => "From the cover",
         Colour::Desktop => "From the system",
         Colour::File => "From your colours.toml",
         Colour::Own(rgb) => ACCENTS
@@ -109,7 +133,7 @@ fn swatches(app: &App) -> El {
     let now = app.now.settings.colour;
     let discs = choices(app).into_iter().map(|choice| {
         let of = |rgb: u32| {
-            let theme = plain.with_accent(Rgb::from_u32(rgb));
+            let theme = plain.with_palette(Rgb::from_u32(rgb));
             (theme.primary, theme.on_primary)
         };
         let glyph = |glyph: &'static sung_assets::Glyph, ink: Color| {

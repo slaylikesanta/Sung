@@ -185,12 +185,16 @@ fn colour(pixel: [u8; 3]) -> u8 {
 }
 
 #[test]
-fn white_is_white_and_dark_is_neutral() {
+fn the_page_is_pale_or_dark_with_a_hint_of_the_cover() {
     // In the heading's row, where nothing is written.
     let light = draw("home", false);
-    assert_eq!(pixel(&light, 700, 30), [255, 255, 255]);
+    let light = pixel(&light, 700, 30);
+    assert!(light.iter().all(|part| *part > 240), "{light:?}");
     let dark = pixel(&draw("home", true), 700, 30);
-    assert!(dark[0] < 32 && colour(dark) == 0, "{dark:?}");
+    assert!(dark.iter().all(|part| *part < 40), "{dark:?}");
+    for page in [light, dark] {
+        assert!((1..16).contains(&colour(page)), "{page:?}");
+    }
 }
 
 #[test]
@@ -212,23 +216,6 @@ fn an_artist_has_a_photo_behind_the_name() {
         .filter(|x| colour(pixel(&picture, *x, 60)) > 25)
         .count();
     assert!(coloured > 90, "{coloured} of 109 looked at");
-}
-
-#[test]
-fn glass_shows_what_is_under_it() {
-    // Previous stands on the dark cover, so its glass is not the plain grey of its tone.
-    let glass = draw("playing", true);
-    let solid = draw("home-solid", true);
-    let bar = pixel(&solid, 640, 730);
-    assert!(
-        colour(bar) <= 2,
-        "with less transparency the bar is plain: {bar:?}"
-    );
-    let over = (0..800)
-        .step_by(2)
-        .flat_map(|y| (0..600).step_by(2).map(move |x| (x, y)))
-        .any(|(x, y)| colour(pixel(&glass, x, y)) > 60);
-    assert!(over);
 }
 
 /// The glass decides when the panel is out, so this needs a window that is drawn.
@@ -307,30 +294,6 @@ fn apart(one: &RgbaFrame, other: &RgbaFrame, rect: [f32; 4]) -> u32 {
     all.flatten().max().unwrap_or(0)
 }
 
-#[test]
-fn glass_follows_the_slider_before_it_is_let_go() {
-    let mut drawn = Drawn::new("settings", false);
-    drawn.wait(0.5);
-    let sample = drawn.find("sample glass").rect;
-    let bar = drawn.find("player").rect;
-    let middle = drawn.picture();
-    drawn.drag("set Liquid glass", 0.5, true);
-    drawn.drag("set Liquid glass", 0.0, false);
-    let none = drawn.picture();
-    assert!(apart(&middle, &none, sample) > 20, "the sample");
-    assert!(apart(&middle, &none, bar) > 2, "and the bar");
-    drawn.drag("set Liquid glass", 1.0, false);
-    let full = drawn.picture();
-    assert!(apart(&middle, &full, sample) > 20);
-    // A drag is one choice, so the settings are written once.
-    assert_eq!(drawn.asked(), []);
-    let [x, y, w, h] = drawn.find("set Liquid glass").rect;
-    drawn.stepper.runtime_mut().pointer_up(x + w, y + h * 0.5);
-    drawn.wait(0.6);
-    assert_eq!(drawn.asked(), [Command::Set(Setting::Glass(100))]);
-    assert!(apart(&full, &drawn.picture(), sample) < 3);
-}
-
 /// The contrast of the words of a line with what is behind them, as they are drawn: between the
 /// colour most of the line has and the one farthest from it.
 fn legible(picture: &RgbaFrame, [x, y, w, h]: [f32; 4], scale: f32) -> f32 {
@@ -366,18 +329,17 @@ fn is_open(all: &[ElementInfo], words: &ElementInfo) -> bool {
         })
 }
 
-/// Words are measured where they stand, on glass over whatever is under it (WCAG 1.4.3: 4.5 to 1,
-/// and 7 to 1 as in 1.4.6 for who asks for more contrast), with the glass at its ends and at its
-/// middle.
+/// Words are measured where they stand (WCAG 1.4.3: 4.5 to 1, and 7
+/// to 1 as in 1.4.6 for who asks for more contrast).
 fn read_everywhere(scene: &str) {
     const SCALE: f32 = 2.0;
     let mut faults = Vec::new();
     let mut drawn = Drawn::at(scene, false, SCALE);
     for theme in [Appearance::Light, Appearance::Dark] {
-        for (glass, high) in [(0, false), (50, false), (100, false), (100, true)] {
+        for high in [false, true] {
             drawn.engine.change(|now| {
                 let mut settings = (*now.settings).clone();
-                (settings.glass, settings.high_contrast) = (glass, high);
+                settings.high_contrast = high;
                 settings.appearance = theme;
                 now.settings = settings.into();
             });
@@ -386,7 +348,7 @@ fn read_everywhere(scene: &str) {
                 drawn.stepper.step_by(0.1).unwrap();
             }
             let picture = drawn.picture();
-            let look = format!("{scene}, {theme:?}, glass {glass}, high {high}");
+            let look = format!("{scene}, {theme:?}, high {high}");
             let enough = if high { 7.0 } else { contrast::TEXT };
             let mut measured = 0;
             let all = drawn.stepper.runtime_mut().elements();
@@ -412,23 +374,23 @@ fn read_everywhere(scene: &str) {
 }
 
 #[test]
-fn words_of_home_can_be_read_at_every_strength_of_the_glass() {
+fn words_of_home_can_be_read() {
     read_everywhere("home");
 }
 
 #[test]
-fn words_of_settings_can_be_read_at_every_strength_of_the_glass() {
+fn words_of_settings_can_be_read() {
     read_everywhere("settings");
 }
 
 #[test]
-fn words_of_a_menu_can_be_read_at_every_strength_of_the_glass() {
+fn words_of_a_menu_can_be_read() {
     read_everywhere("song-menu-playing");
 }
 
 /// They stand on the colours of its cover.
 #[test]
-fn words_of_an_album_can_be_read_at_every_strength_of_the_glass() {
+fn words_of_an_album_can_be_read() {
     read_everywhere("album");
 }
 
@@ -456,8 +418,8 @@ fn the_head_of_an_album_has_the_colours_of_its_cover() {
             })
         };
         assert!(coloured(&drawn.picture()), "dark {dark}");
-        let grey = page.iter().all(|part| *part == page[0]);
-        assert!(grey, "among the songs {page:?}");
+        let [least, most] = [page.iter().min(), page.iter().max()].map(Option::unwrap);
+        assert!(most - least < 16, "among the songs {page:?}");
         drawn.engine.change(|now| {
             let mut settings = (*now.settings).clone();
             settings.high_contrast = true;

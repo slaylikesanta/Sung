@@ -104,7 +104,7 @@ pub(crate) fn piece(app: &App, group: &mut Group) -> Option<El> {
     let told = app.told.borrow();
     let notice = told.as_ref()?;
     let t = app.theme();
-    let glass = Glass::regular(t.inverse_surface, t.inverse_on_surface).prominent();
+    let glass = Glass::regular(t.inverse_surface, t.inverse_on_surface);
     let stand = Stand::of(app);
     let wanted = if notice.offer.is_some() {
         metrics::SNACKBAR_WIDE

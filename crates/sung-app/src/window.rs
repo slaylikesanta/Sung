@@ -72,6 +72,14 @@ impl Bell {
         }
     }
 
+    /// Sends the engine something from outside of a frame, once there is a window.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn send(&self, command: sung_model::Command) {
+        if let Front::There(window) = &*self.front.lock() {
+            window.update(move |app, _| app.send(command));
+        }
+    }
+
     /// What was asked for until now is done as soon as the window runs.
     fn open(&self, window: AppHandle<App>) {
         let mut front = self.front.lock();
@@ -91,7 +99,8 @@ fn fulfil(window: &AppHandle<App>, wish: Wish) {
 
 /// Opens the window over `engine` and returns when it is closed.
 pub fn run(engine: Box<dyn Engine>, bell: Bell) {
-    let app = App::new(engine, bell);
+    let mut app = App::new(engine, bell);
+    app.immersive = cfg!(target_os = "macos");
     window(app).run();
 }
 
@@ -136,6 +145,15 @@ pub(crate) const TITLED: rune::Chrome = rune::Chrome {
     ..rune::Chrome::DEFAULT
 };
 
+/// No title bar: the content reaches the top of the window, and its three buttons stand on it, in
+/// one line with the controls there.
+#[cfg(target_os = "macos")]
+const IMMERSIVE: rune::Chrome = rune::Chrome {
+    full_size_content: true,
+    traffic_lights: Some(metrics::LIGHTS),
+    drag_regions: true,
+};
+
 /// What is made while the window rests, so that no frame waits for it. Windows takes 0.4 s for each
 /// of the scenes.
 fn shaders() -> Vec<rune::ShaderSpec> {
@@ -146,14 +164,10 @@ fn shaders() -> Vec<rune::ShaderSpec> {
     shaders
 }
 
-/// With a menu bar, and under a title bar in the window's own colour, which macOS moves the window
-/// by.
+/// With a menu bar, and without a title bar.
 #[cfg(target_os = "macos")]
 fn as_on_a_mac(window: rune::App<App>, keys: &sung_model::Keys) -> rune::App<App> {
-    let window = window
-        .standard_menus()
-        .chrome(TITLED)
-        .on_window(|_| sung_native::title::blend());
+    let window = window.standard_menus().chrome(IMMERSIVE);
     let items = crate::bar::items(keys).into_iter();
     items.fold(window, rune::App::menu_item)
 }

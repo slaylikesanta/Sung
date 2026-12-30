@@ -29,11 +29,6 @@ pub fn press(ink: Color) -> Color {
     ink.alpha(PRESS)
 }
 
-/// The square behind a toggle that is on.
-pub(crate) fn selected(ink: Color) -> Color {
-    ink.alpha(SELECTED)
-}
-
 /// `ink` on a control that cannot be used.
 pub fn disabled(ink: Color) -> Color {
     ink.alpha(DISABLED)

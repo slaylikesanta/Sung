@@ -2,8 +2,8 @@
 //!
 //! `cargo run -p rusty-glass --example gallery`
 //!
-//! Keys: `d` dark and light, `m` reduced motion, `t` reduced transparency, `c` more contrast,
-//! `l` leaves instead of covers, `-` and `=` less and more glass.
+//! Keys: `d` dark and light, `m` reduced motion, `c` more contrast,
+//! `l` leaves instead of covers.
 
 mod covers;
 mod icons;
@@ -36,8 +36,6 @@ struct State {
     wall: Wall,
     dark: bool,
     still: bool,
-    solid: bool,
-    strength: f32,
     contrast: bool,
     page: usize,
     playing: bool,
@@ -54,8 +52,6 @@ impl Default for State {
             wall: Wall::Covers,
             dark: false,
             still: false,
-            solid: false,
-            strength: 0.5,
             contrast: false,
             page: 0,
             playing: true,
@@ -100,7 +96,7 @@ impl Theme {
             page,
             quiet: Glass::regular(tone, ink),
             icon: Glass::icon(tone, ink),
-            loud: Glass::icon(strong, on_strong).prominent(),
+            loud: Glass::icon(strong, on_strong),
             strong,
             on_strong,
             ink,
@@ -274,7 +270,7 @@ fn buttons(state: &State, theme: &Theme) -> El {
 fn clear(state: &State) -> El {
     let mut group = state.glass.group("clear");
     let button = group
-        .piece("expand", Glass::clear())
+        .piece("expand", Theme::of(state.dark).icon)
         .size(64.0, 64.0)
         .pill()
         .label("Full screen")
@@ -325,8 +321,6 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
     let theme = Theme::of(state.dark);
     let mut env = Env::of(cx, theme.ink);
     env.reduced_motion |= state.still;
-    env.reduced_transparency |= state.solid;
-    env.strength = state.strength;
     env.increased_contrast |= state.contrast;
     state.glass.set_env(env);
     let bottom = rune::row()
@@ -377,9 +371,6 @@ fn key(state: &mut State, event: &KeyEvent, _: &mut Tx) -> bool {
     match text.as_str() {
         "d" => state.dark = !state.dark,
         "m" => state.still = !state.still,
-        "t" => state.solid = !state.solid,
-        "-" => state.strength = (state.strength - 0.05).max(0.0),
-        "=" | "+" => state.strength = (state.strength + 0.05).min(1.0),
         "c" => state.contrast = !state.contrast,
         "l" => {
             state.wall = match state.wall {
@@ -439,17 +430,6 @@ fn main() {
                 s.dark = true;
                 s.open = true;
             }),
-            ("light-full", |s| {
-                s.strength = 1.0;
-                s.open = true;
-            }),
-            ("dark-full", |s| {
-                s.strength = 1.0;
-                s.dark = true;
-                s.wall = Wall::Leaves;
-                s.open = true;
-            }),
-            ("solid", |s| s.solid = true),
             ("contrast", |s| s.contrast = true),
         ],
         ..AppSpec::new("rusty-glass", (1120.0, 760.0), State::default, view)

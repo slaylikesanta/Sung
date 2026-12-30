@@ -122,11 +122,10 @@ fn every_choice_stays_within_its_limits() {
     }
     let by_hand = Settings {
         speed: 9999,
-        glass: 255,
         ..Settings::default()
     }
     .bounded();
-    assert_eq!((by_hand.speed, by_hand.glass), (200, 100));
+    assert_eq!(by_hand.speed, 200);
 }
 
 #[test]

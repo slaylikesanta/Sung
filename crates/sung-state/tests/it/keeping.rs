@@ -334,11 +334,10 @@ fn all_chosen() -> Settings {
     let crossfeed = Crossfeed::Wide;
     Settings {
         appearance: Appearance::Dark,
-        glass: 10,
         reduce_motion: true,
         high_contrast: true,
         interface_size: Some(125),
-        colour: Colour::Cover,
+        colour: Colour::Plain,
         compact: true,
         layouts: Arc::new([("albums".into(), list)].into()),
         side_width: 400,
@@ -472,7 +471,7 @@ fn every_option_goes_back_to_the_usual_and_nothing_else_does() {
     let text = serde_json::json!({"sung": 1, "settings": told}).to_string();
     std::fs::write(&file, text).unwrap();
     rig.send(Command::Import(file));
-    rig.until(|now| now.settings.glass == chosen.glass);
+    rig.until(|now| now.settings.crossfade == chosen.crossfade);
     rig.send(Command::Set(Setting::InterfaceSize(chosen.interface_size)));
     rig.send(Command::Set(Setting::Output(chosen.output.clone())));
     rig.send(Command::Set(Setting::Welcomed(true)));

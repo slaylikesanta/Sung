@@ -433,6 +433,8 @@ pub enum Command {
     /// Use the cookies of a browser for the online catalogue: a file in the format of Netscape,
     /// of at most 2 MB. It is copied to where only the person can read it.
     UseCookies(PathBuf),
+    /// The same with what the page where one signs in left behind, in the same format.
+    SignIn(Secret),
     /// Forget them.
     ForgetCookies,
     /// Make sure a page is loaded. Loading it twice is free.

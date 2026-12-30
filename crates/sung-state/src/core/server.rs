@@ -148,9 +148,7 @@ impl Core {
         if !liked {
             // It may have been liked here by the app before this one, which did not tell the
             // server.
-            let ours = tracks
-                .iter()
-                .filter(|track| self.view.library.likes(&track.id));
+            let ours = tracks.iter().filter(|track| self.library.likes(&track.id));
             let ours: Vec<_> = ours.cloned().collect();
             if !ours.is_empty() {
                 self.store.edit(Edit::LikeAll(ours, false));

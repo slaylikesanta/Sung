@@ -174,6 +174,7 @@ fn page(app: &App) -> Option<El> {
                 .children(background(app))
                 .children(app.weather([0.0; 2], [layout.width, layout.height])),
         )
+        .children(crate::view::window_band(&layout))
         // Before what it lies over, because it stands above it, and above what closes the choice.
         .child(top(app, &layout, &choice).paint_order(2))
         // A press beside the choice of a stage closes it.
@@ -212,9 +213,13 @@ fn cell(layout: &Layout, faces: &[(Face, &str)]) -> f32 {
     // What the circles, the gaps beside them and the padding leave.
     let circles = if layout.compact() { 1.0 } else { 3.0 };
     let side = edge(layout) + circles * (metrics::TARGET + space::S) + space::XS;
-    ((layout.width - 2.0 * side) / count)
-        .floor()
-        .min(metrics::FACES)
+    let room = if closes_right(layout) {
+        // Between the window's own buttons and Close, which stands beside More.
+        layout.width - layout.lights - side - (metrics::TARGET + 2.0 * space::S) - space::XS
+    } else {
+        layout.width - 2.0 * side.max(starts(layout) + metrics::TARGET + space::S + space::XS)
+    };
+    (room / count).floor().min(metrics::FACES)
 }
 
 /// Which face to show: the marks in the middle of the page's top.
@@ -246,12 +251,35 @@ fn edge(layout: &Layout) -> f32 {
     }
 }
 
+/// Where Close stands: at the edge, or after the window's own buttons.
+fn starts(layout: &Layout) -> f32 {
+    if layout.lights > 0.0 {
+        edge(layout).max(layout.lights + space::M)
+    } else {
+        edge(layout)
+    }
+}
+
+/// Whether the window's own buttons leave Close no room before the choice of a face.
+fn closes_right(layout: &Layout) -> bool {
+    layout.lights > 0.0 && layout.compact()
+}
+
 /// Close, the choice of a face and More: three pieces of glass that the page scrolls beneath.
 fn top(app: &App, layout: &Layout, choice: &Choice<'_>) -> El {
     let (glass, on_glass) = player::glass(app);
     let edge = edge(layout);
     let high = metrics::TARGET;
     let shown = app.has_controls();
+    let (close_at, choice_at) = if closes_right(layout) {
+        let close = layout.width - edge - 2.0 * high - space::S;
+        let from = layout.lights + space::S;
+        let room = close - space::S - from;
+        (close, from + ((room - choice.width()) * 0.5).max(0.0))
+    } else {
+        // In the middle between Close and More at every width, not over what stands beneath them.
+        (starts(layout), (layout.width - choice.width()) * 0.5)
+    };
     let mut group = app.glass.group("page top");
     let close = group
         .piece("close page", glass)
@@ -263,7 +291,7 @@ fn top(app: &App, layout: &Layout, choice: &Choice<'_>) -> El {
         .inked(icon(CHEVRON.at(metrics::GLYPH), metrics::GLYPH).rotate(std::f32::consts::FRAC_PI_2))
         .el()
         .autofocus()
-        .absolute(edge, space::S);
+        .absolute(close_at, space::S);
     let chosen = choice
         .faces
         .iter()
@@ -283,8 +311,7 @@ fn top(app: &App, layout: &Layout, choice: &Choice<'_>) -> El {
         .shown(shown)
         .child(marks)
         .el()
-        // In the middle between Close and More at every width, not over what stands beneath them.
-        .absolute(((layout.width - choice.width()) * 0.5).round(), space::S);
+        .absolute(choice_at.round(), space::S);
     let open = matches!(&app.overlay, Some(Overlay::Song { at: At::Control(key), .. }) if key == "playing more");
     let more = group
         .piece("playing more", glass)
@@ -503,8 +530,8 @@ fn transport(app: &App, cover: f32) -> El {
     };
     let player = &app.now.player;
     let playing = player.status == Status::Playing;
-    let quiet = Glass::icon(t.surface_container_highest, t.on_surface);
-    let loud = Glass::icon(t.accent, t.on_accent).prominent();
+    let quiet = Glass::icon(t.secondary_container, t.on_secondary_container);
+    let loud = Glass::icon(t.accent, t.on_accent);
     let (side_w, side_h) = metrics::SIDE_PAGE;
     let (play_w, play_h) = metrics::PLAY_PAGE;
     let mut group = app.glass.group("transport");

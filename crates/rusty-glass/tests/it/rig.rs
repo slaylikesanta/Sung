@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use rune::compose::{CacheTrim, Compositor, Frame};
+use rune::compose::{Compositor, Frame};
 use rune::tooling::{HeadlessStepper, HeadlessStepperConfig};
 use rune::{App, AppSpec, Color, Cx, El};
 use rusty_glass::{Env, Glass, GlassPass, Stage};
@@ -130,10 +130,6 @@ impl Compositor<State> for Shared {
 
     fn release_gpu(&mut self) {
         self.0.borrow_mut().release_gpu();
-    }
-
-    fn trim_caches(&mut self, trim: CacheTrim) -> bool {
-        self.0.borrow_mut().trim_caches(trim)
     }
 }
 

@@ -27,18 +27,14 @@ const ALIKE: f32 = 0.3;
 /// corners of its parent. The end of the way is slow: waiting for it would look like a second
 /// movement.
 const ABSORBED: [f32; 2] = [0.05, 0.25];
-/// Longest reach of a travelling piece, as a share of half its present size.
-const REACH: f32 = 1.6;
-/// The same for a piece that unrolls. Rows lie close to each other and are of different lengths on
-/// the way: a longer reach would span a sail between their ends.
-const ROW_REACH: f32 = 0.8;
 /// Opacity of what stands on a disabled piece. Material 3's disabled content.
 const DISABLED: f32 = 0.38;
-/// Extra density under the pointer, and extra light on the rim.
-const HOVER_DENSITY: f32 = 0.04;
-const HOVER_RIM: f32 = 0.35;
-/// Strength of the glow under a press.
-const GLOW: f32 = 0.16;
+/// Opacity of the state layer under the pointer, and of the ripple of a press. Material 3's
+/// `hover` and `pressed` (<https://m3.material.io/foundations/interaction/states/state-layers>).
+const HOVER: f32 = 0.08;
+const PRESS: f32 = 0.10;
+/// Where the ripple starts, as a share of its way.
+const DROP: f32 = 0.2;
 
 /// Rune draws text on whole pixels in height, and quarters of one in width, unless its scale
 /// changes: then it draws the outlines where they are. So the scale changes while the content moves,
@@ -127,12 +123,12 @@ impl Axis {
 /// How a piece comes out of its parent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Travel {
-    /// It slides out from behind it, joined to it on the way.
+    /// It slides out from behind it.
     #[default]
     Slides,
     /// The same as a circle, which spreads at the end.
     Unrolls,
-    /// A drop leaves the parent and spreads.
+    /// The parent grows into it: Material's container transform.
     Opens,
 }
 
@@ -188,12 +184,14 @@ pub(crate) struct Piece {
     tapped: bool,
     corner: Value,
     glow: Value,
+    /// Where the last press began, and how far its ripple has spread.
+    drop: Option<[f32; 2]>,
+    ripple: Value,
     hover: Value,
     dim: Value,
     /// Low x, high x, low y, high y: points given up to a pressed neighbour.
     give: [Value; 4],
-    /// The way from one look to another when the glass is another one. With the strength of all
-    /// glass `to` moves on its own.
+    /// The way from one look to another when the material is another one.
     from: Look,
     to: Look,
     change: Value,
@@ -225,7 +223,6 @@ pub(crate) struct Body {
     /// Where the content is, from the centre of the glass. A piece that unrolls holds its content
     /// at the left end, or at the top, where a row is read from: centred, it would stick out.
     pub lead: [f32; 2],
-    pub reach: f32,
     pub presence: f32,
     pub content: f32,
 }
@@ -276,6 +273,8 @@ impl Piece {
             tapped: false,
             corner: Value::resting(0.0),
             glow: Value::resting(0.0),
+            drop: None,
+            ripple: Value::resting(1.0),
             hover: Value::resting(0.0),
             dim: Value::resting(dim),
             give: [Value::resting(0.0); 4],
@@ -393,6 +392,7 @@ impl Piece {
             && self.grow.rests()
             && self.corner.rests()
             && self.glow.rests()
+            && self.ripple.rests()
             && self.hover.rests()
             && self.dim.rests()
             && self.change.rests()
@@ -479,6 +479,14 @@ impl Piece {
             self.round.iter_mut().for_each(Value::snap);
             self.corner.snap();
         }
+        if pressed > 0.0 && self.glow.to <= 0.0 {
+            self.drop = self.touch;
+            self.ripple.at = 0.0;
+        }
+        if !grown {
+            self.ripple.snap();
+        }
+        self.ripple.step(motion::RIPPLE, dt, 0.002);
         self.glow.to = pressed;
         self.glow.step(motion::EFFECT, dt, 0.002);
         self.hover.to = if self.hovered && !self.spec.disabled {
@@ -581,18 +589,13 @@ impl Piece {
         1.0 - size * (1.0 - self.homing.at.clamp(0.0, 1.0))
     }
 
-    /// How much this piece pulls at the corners of the one it comes out of while it moves. A piece
-    /// as high as its parent does so only on the way home, where both have one colour: on the way
-    /// out the round corners would show as an oval inside the bar.
-    pub(crate) fn strain(&self, parent: &Place) -> f32 {
-        let Some(rest) = &self.place else { return 0.0 };
-        if self.spec.travel == Travel::Opens {
+    /// How much this piece pulls at the corners of the one it goes back into.
+    pub(crate) fn strain(&self) -> f32 {
+        if self.place.is_none() || self.spec.travel == Travel::Opens {
             return 0.0;
         }
-        let out = motion::strain(self.presence.at) * self.lower(rest, parent);
         let [gone, whole] = ABSORBED;
-        let home = self.homing.at.clamp(0.0, 1.0) * motion::range(self.presence.at, gone, whole);
-        out + home - out * home
+        self.homing.at.clamp(0.0, 1.0) * motion::range(self.presence.at, gone, whole)
     }
 
     /// How much this piece keeps its parent a pill while it is hidden there. Only one of the same
@@ -763,7 +766,6 @@ impl Piece {
             long.set(&mut half, (high - low) * 0.5);
             long.set(&mut lead, long.of(rest.half) - long.of(half));
         }
-        let share = if self.unrolls() { ROW_REACH } else { REACH };
         Body {
             place: Place {
                 centre,
@@ -771,8 +773,6 @@ impl Piece {
                 radii,
             },
             lead,
-            // A drop joins over a distance like its own size. With more it would be a wedge.
-            reach: motion::soft_min(plan.reach, short * share),
             presence: 1.0,
             content: plan.content,
         }
@@ -785,55 +785,42 @@ impl Piece {
     /// The piece as the shader takes it, in device pixels.
     pub(crate) fn shape(&self, body: &Body, scale: f32) -> Shape {
         let look = self.look();
-        let place = &body.place;
-        let origin = self.place.map_or([0.0; 2], |rest| {
-            [rest.centre[0] - rest.half[0], rest.centre[1] - rest.half[1]]
+        let Place {
+            centre,
+            half,
+            radii,
+        } = body.place;
+        // From where it was pressed to the corner farthest away.
+        let from = self.drop.map_or(centre, |at| {
+            let corner = self
+                .place
+                .map_or([0.0; 2], |rest| sub(rest.centre, rest.half));
+            [corner[0] + at[0], corner[1] + at[1]]
         });
-        let touch = self
-            .touch
-            .map_or(place.centre, |at| [origin[0] + at[0], origin[1] + at[1]]);
+        let far = [0, 1].map(|i| (from[i] - centre[i]).abs() + half[i]);
+        let radius = far[0].hypot(far[1]) * lerp(DROP, 1.3, self.ripple.at);
         let [r, g, b] = look.tone;
-        let density = (look.density + HOVER_DENSITY * self.hover.at).min(1.0);
         let [ir, ig, ib] = look.ink;
         Shape {
-            rect: [
-                place.centre[0] * scale,
-                place.centre[1] * scale,
-                place.half[0] * scale,
-                place.half[1] * scale,
+            rect: [centre[0], centre[1], half[0], half[1]].map(|v| v * scale),
+            radii: radii.map(|v| v * scale),
+            tone: [r, g, b, body.presence],
+            ink: [ir, ig, ib, HOVER * self.hover.at],
+            ripple: [
+                from[0] * scale,
+                from[1] * scale,
+                radius * scale,
+                PRESS * self.glow.at,
             ],
-            radii: place.radii.map(|v| v * scale),
-            tone: [r, g, b, density],
-            ink: [ir, ig, ib, look.lift],
-            fx: [
-                body.reach * scale,
-                body.presence,
-                GLOW * self.glow.at,
-                look.clear,
-            ],
-            touch: [
-                touch[0] * scale,
-                touch[1] * scale,
-                look.limit(),
-                look.chroma,
-            ],
-            more: [
-                look.side(),
-                1.0 + HOVER_RIM * self.hover.at,
-                look.soft.max(look.words() * scatter(2.0 * place.short())),
-                look.pool,
+            // What is as large as a menu lies higher than a bar.
+            lift: [
+                look.lifted,
+                motion::range(body.place.short(), 40.0, 68.0),
+                0.0,
+                0.0,
             ],
         }
     }
-}
-
-/// How far the middle of glass this thick, in points, shows the picture blurred. Small liquid glass
-/// is clear. A piece as large as a menu carries lines of text over lines of text, and contrast alone
-/// does not keep the two apart, so it scatters. The bend at its rim stays sharp. Glass that only
-/// carries a symbol stays clear at any size.
-fn scatter(thick: f32) -> f32 {
-    let t = ((thick - 80.0) / 56.0).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 fn count_to_f32(count: usize) -> f32 {
@@ -860,38 +847,21 @@ fn axis_clamp(v: f32, low: f32, high: f32) -> f32 {
     }
 }
 
-/// A drop that leaves its parent. It starts as the outline of the parent, and the side that looks
-/// away from it goes with the progress. The near side is ahead of it and lets go first, so there are
-/// two shapes with a neck between them long before the piece stands. While it is on its way it is
-/// rounder than at its place, and narrower: it falls first and then spreads. It never covers more than the two of them do, and what is written on
-/// it stands where it will be: the edge uncovers it.
+/// Material's container transform: the outline of the parent grows into that of the piece, and what
+/// is written on it stands where it will be, so that the edge uncovers it
+/// (<https://m3.material.io/styles/motion/transitions/transition-patterns>).
 fn opening(rest: &Place, parent: &Place, progress: f32) -> Body {
-    let motion::Opening {
-        near,
-        wide,
-        round,
-        glass,
-        content,
-        reach,
-    } = motion::opening(progress);
-    let way = way(rest, parent);
+    let motion::Opening { surface, content } = motion::opening(progress);
     let (mut centre, mut half) = ([0.0; 2], [0.0; 2]);
     for axis in [Axis::X, Axis::Y] {
-        let after = axis.of(rest.centre) >= axis.of(parent.centre);
-        let (low, high) = match (axis == way, after) {
-            (false, _) => (wide, wide),
-            (true, true) => (near, progress),
-            (true, false) => (progress, near),
-        };
-        let low = lerp(parent.low(axis), rest.low(axis), low);
-        let high = lerp(parent.high(axis), rest.high(axis), high);
+        let low = lerp(parent.low(axis), rest.low(axis), progress);
+        let high = lerp(parent.high(axis), rest.high(axis), progress);
         axis.set(&mut centre, f32::midpoint(low, high));
         axis.set(&mut half, (high - low) * 0.5);
     }
-    let short = motion::soft_min(half[0], half[1]);
     let mut radii = rest.radii;
     for (radius, theirs) in radii.iter_mut().zip(parent.radii) {
-        *radius = lerp(lerp(theirs, *radius, progress.min(1.0)), short, round);
+        *radius = lerp(theirs, *radius, progress.min(1.0));
     }
     Body {
         place: Place {
@@ -900,8 +870,7 @@ fn opening(rest: &Place, parent: &Place, progress: f32) -> Body {
             radii,
         },
         lead: sub(rest.centre, centre),
-        reach,
-        presence: glass,
+        presence: surface,
         content,
     }
 }
@@ -922,7 +891,6 @@ fn forming(rest: Place, progress: f32, still: bool) -> Body {
             ..rest
         },
         lead: [0.0; 2],
-        reach: 0.0,
         presence: progress,
         content: progress,
     }
@@ -933,8 +901,7 @@ fn forming(rest: Place, progress: f32, still: bool) -> Body {
 /// When the ink stays on its side, dark or light, everything glides. When it changes sides, ink
 /// and tone would meet on the way, and for some frames nothing could be read. Then the ink is
 /// black or white, whichever reads better on the tone of the moment, and changes from one to the
-/// other in one step, where both read equally well. Near that point the glass closes, as far as
-/// the ink needs, and opens again after it.
+/// other in one step, where both read equally well.
 pub(crate) fn blend(from: &Look, to: &Look, t: f32) -> Look {
     let t = t.clamp(0.0, 1.0);
     if t >= 1.0 {
@@ -943,15 +910,10 @@ pub(crate) fn blend(from: &Look, to: &Look, t: f32) -> Look {
     let mut look = Look {
         tone: colour::mix(from.tone, to.tone, t),
         ink: colour::mix(from.ink, to.ink, t),
-        density: lerp(from.density, to.density, t),
-        lift: lerp(from.lift, to.lift, t),
-        chroma: lerp(from.chroma, to.chroma, t),
-        clear: lerp(from.clear, to.clear, t),
-        soft: lerp(from.soft, to.soft, t),
-        pool: lerp(from.pool, to.pool, t),
+        lifted: lerp(from.lifted, to.lifted, t),
         floor: lerp(from.floor, to.floor, t),
     };
-    if from.side().to_bits() != to.side().to_bits() {
+    if from.is_light_ink() != to.is_light_ink() {
         let pole = colour::pole(look.tone);
         let before = (colour::luminance(pole) > colour::EVEN)
             == (colour::luminance(from.ink) > colour::EVEN);
@@ -961,7 +923,6 @@ pub(crate) fn blend(from: &Look, to: &Look, t: f32) -> Look {
             colour::mix(pole, to.ink, ((t - 0.75) / 0.25).max(0.0))
         };
     }
-    look.thicken();
     look.strengthen();
     look
 }
@@ -971,7 +932,6 @@ mod tests {
     use super::*;
     use crate::env::Env;
     use crate::material::SYMBOL_CONTRAST;
-    use crate::render::screens;
     use crate::shape;
 
     const FRAME: f32 = 1.0 / 60.0;
@@ -1025,7 +985,7 @@ mod tests {
     fn pull(parent: &Piece, child: &Piece) -> Pull {
         let place = parent.place.unwrap();
         Pull {
-            strain: child.strain(&place),
+            strain: child.strain(),
             kept: child.keeps(&place).unwrap_or(0.0),
         }
     }
@@ -1035,7 +995,6 @@ mod tests {
             centre: body.place.centre,
             half: body.place.half,
             radii: body.place.radii,
-            reach: body.reach,
         }
     }
 
@@ -1045,7 +1004,7 @@ mod tests {
             [
                 b.place.centre[0],
                 b.place.half[0],
-                b.reach,
+                0.0,
                 b.content * 100.0,
                 b.place.radii[0],
             ]
@@ -1209,32 +1168,6 @@ mod tests {
     }
 
     #[test]
-    fn a_row_of_equal_height_keeps_that_height_on_the_way() {
-        let env = Air::from(&Env::default());
-        let parent = piece(0.0, [64.0, 48.0], spec(None, true));
-        let mut child = piece(104.0, [32.0, 48.0], spec(Some("parent"), false));
-        for shown in [true, false] {
-            child.update(spec(Some("parent"), shown), &env);
-            for frame in 0..90 {
-                child.step(&env, FRAME, false, [0.0; 4]);
-                let pull = pull(&parent, &child);
-                let bodies: Vec<shape::Body> = [
-                    parent.body(None, pull, &env),
-                    child.body(parent.as_parent(pull).as_ref(), Pull::default(), &env),
-                ]
-                .iter()
-                .flatten()
-                .map(outline)
-                .collect();
-                for x in -8..18_i8 {
-                    let top = shape::union([f32::from(x) * 8.0, -0.1], &bodies).unwrap();
-                    assert!(top.distance > 0.0, "swells in frame {frame} at {x}");
-                }
-            }
-        }
-    }
-
-    #[test]
     fn a_row_that_closed_is_a_pill_that_hides_it() {
         let env = Air::from(&Env::default());
         let mut parent = piece(0.0, [64.0, 48.0], spec(None, true));
@@ -1269,7 +1202,7 @@ mod tests {
                             side.place.centre[0] + half[0] - r + r * angle.cos(),
                             side.place.centre[1] - half[1] + r - r * angle.sin(),
                         ];
-                        let over = shape::union(point, &[outline(&play)]).unwrap().distance;
+                        let over = outline(&play).distance(point);
                         assert!(over < 0.8, "sticks out by {over} at {step} degrees");
                     }
                 }
@@ -1282,107 +1215,6 @@ mod tests {
             }
         }
         assert!(hidden > 0, "never seen near the end");
-    }
-
-    /// The bodies of every frame in which `sides` come out of `parent`, or go back.
-    fn frames(mut parent: Piece, mut sides: Vec<Piece>, held: bool) -> Vec<Vec<shape::Body>> {
-        let env = Air::from(&Env::default());
-        for side in &mut sides {
-            let mut spec = side.spec.clone();
-            spec.shown = !spec.shown;
-            side.update(spec, &env);
-        }
-        let each = |frame: u8| {
-            parent.step(&env, FRAME, held && frame < 6, [0.0; 4]);
-            for side in &mut sides {
-                side.step(&env, FRAME, false, [0.0; 4]);
-            }
-            let pull = pull(&parent, &sides[0]);
-            let place = parent.as_parent(pull);
-            let mut bodies: Vec<shape::Body> = sides
-                .iter()
-                .filter_map(|p| p.body(place.as_ref(), Pull::default(), &env))
-                .map(|b| outline(&b))
-                .collect();
-            bodies.extend(parent.body(None, pull, &env).iter().map(outline));
-            bodies
-        };
-        (0..56).map(each).collect()
-    }
-
-    #[test]
-    fn joining_pieces_do_not_tear_the_picture() {
-        let Some(gpu) = rune::render::Gpu::test_headless() else {
-            return;
-        };
-        let landing = screens::kernel(&gpu, "landing");
-        // More than what any of the films covers.
-        let around = [-240.0, -120.0, 480.0, 240.0];
-        for shown in [true, false] {
-            let play = || piece(0.0, [64.0, 48.0], spec(None, true));
-            let side = |x| piece(x, [32.0, 48.0], spec(Some("parent"), !shown));
-            let mut row = spec(Some("parent"), !shown);
-            row.travel = Travel::Unrolls;
-            let films = [
-                (
-                    "split",
-                    frames(play(), vec![side(-104.0), side(104.0)], false),
-                ),
-                (
-                    "held",
-                    frames(play(), vec![side(-104.0), side(104.0)], true),
-                ),
-                (
-                    "opening",
-                    frames(
-                        piece(0.0, [24.0; 2], spec(None, true)),
-                        vec![piece(
-                            156.0,
-                            [124.0, 100.0],
-                            Spec {
-                                travel: Travel::Opens,
-                                radii: [16.0; 4],
-                                ..spec(Some("parent"), !shown)
-                            },
-                        )],
-                        false,
-                    ),
-                ),
-                (
-                    "row",
-                    frames(
-                        piece(0.0, [24.0; 2], spec(None, true)),
-                        vec![piece(134.0, [98.0, 24.0], row)],
-                        false,
-                    ),
-                ),
-            ];
-            for (name, film) in films {
-                // At rest nothing joins, and single pieces have a test of their own.
-                let joins = |bodies: &Vec<shape::Body>| bodies.iter().any(|b| b.reach > 0.0);
-                for (frame, bodies) in film.iter().enumerate().filter(|(_, b)| joins(b)) {
-                    // Frosted glass shows nothing twice. What opens grows by a tenth of its size in
-                    // a frame, over a blurred picture: a narrow fold is gone before it is seen.
-                    let (fold, at) = screens::worst_fold(&landing, 1.0, 0.0, bodies);
-                    let most = if name == "opening" { 0.6 } else { 0.0 };
-                    assert!(
-                        fold <= most,
-                        "{name}, frame {frame}: folds by {fold} at {at:?}"
-                    );
-                    // Liquid glass squeezes the picture up to 17 times at its edge. Where the
-                    // outline had a corner, or its normal turned at once, two neighbours would show
-                    // places that are farther apart than that.
-                    let (apart, at) =
-                        screens::worst_stretch(&landing, (1.0, 1.0), bodies, 0.5, around);
-                    // In the last frames of a neck, a few points wide, it is up to twice as much.
-                    let most = if name == "opening" { 24.0 } else { 13.0 };
-                    assert!(
-                        apart < most,
-                        "{name}, frame {frame}: torn by {apart} at {at:?}"
-                    );
-                }
-            }
-        }
     }
 
     #[test]
@@ -1424,51 +1256,6 @@ mod tests {
         }
         // Not longer than a menu may take, and closed sooner than opened.
         assert!(times[0] < 0.6 && times[1] < 0.45, "{times:?}");
-    }
-
-    /// A drop: it comes away from the button before it stands, while a neck still joins the two, and
-    /// it can be recognised after 0.08 s and used after 0.15.
-    #[test]
-    fn what_opens_hangs_on_a_neck_and_lets_go() {
-        let env = Air::from(&Env::default());
-        let button = piece(300.0, [24.0; 2], spec(None, true));
-        let menu = |shown| Spec {
-            travel: Travel::Opens,
-            radii: [16.0; 4],
-            ..spec(Some("button"), shown)
-        };
-        let mut panel = piece(200.0, [124.0, 150.0], menu(false));
-        panel.settle(Some(Area {
-            centre: [200.0, 48.0 + 24.0 + 8.0 + 150.0],
-            half: [124.0, 150.0],
-        }));
-        panel.update(menu(true), &env);
-        let parent = button.as_parent(Pull::default());
-        let mut necks = 0;
-        for tick in 1..=200_u16 {
-            panel.step(&env, 0.001, false, [0.0; 4]);
-            let body = panel
-                .body(parent.as_ref(), Pull::default(), &env)
-                .expect("it is on its way");
-            let gap = body.place.low(Axis::Y) - 24.0;
-            if gap > 0.0 && body.reach > 2.0 * gap {
-                necks += 1;
-                assert!(body.place.half[1] < 140.0, "it stands already: {body:?}");
-                assert!(
-                    body.place.radii[0] > 20.0,
-                    "as square as at its place: {body:?}"
-                );
-            }
-            // Of the way of its far side.
-            let share = (body.place.high(Axis::Y) - 24.0) / 356.0;
-            assert!(tick < 80 || share > 0.45, "{share} after {tick} ms");
-            assert!(tick < 150 || share > 0.9, "{share} after {tick} ms");
-            assert!(
-                tick < 150 || body.content > 0.99,
-                "no words after {tick} ms"
-            );
-        }
-        assert!(necks > 15, "a neck for {necks} ms");
     }
 
     #[test]

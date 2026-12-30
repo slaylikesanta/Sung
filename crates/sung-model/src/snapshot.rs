@@ -250,10 +250,12 @@ impl Default for Player {
 pub struct Library {
     /// Whether it has been read from disk yet. Until then an empty list means nothing.
     pub ready: bool,
-    /// Liked songs, the newest first.
+    /// Liked songs, the newest first. Those of the account at YouTube follow the ones from here.
     pub liked: Arc<[Arc<Track>]>,
     /// Playlists, those that fill themselves included.
     pub playlists: Arc<[Collection]>,
+    /// The playlists of the account at YouTube. They are only read.
+    pub online: Arc<[Collection]>,
     /// The rules of the playlists that fill themselves.
     pub smart: Arc<[Smart]>,
     /// Mixes of the person's own music: recently liked, not heard for a while, never heard. Only

@@ -14,8 +14,6 @@ pub(crate) struct Wishes {
     pub(crate) more_contrast: bool,
     /// Less movement.
     pub(crate) less_motion: bool,
-    /// Nothing that can be seen through.
-    pub(crate) less_transparency: bool,
 }
 
 impl Wishes {
@@ -24,7 +22,6 @@ impl Wishes {
         Self {
             more_contrast: cx.system_increased_contrast(),
             less_motion: cx.system_reduced_motion(),
-            less_transparency: cx.system_reduced_transparency(),
         }
     }
 }

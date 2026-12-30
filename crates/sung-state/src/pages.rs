@@ -16,7 +16,7 @@ use sung_net::{Cancel, CancelOnDrop};
 use sung_server::Trouble;
 use sung_store::{SavedExplored, SavedHome, Songs, Store};
 
-use crate::core::Message;
+use crate::core::{Message, counted};
 use crate::jobs::Jobs;
 use crate::own::Own;
 use crate::queue::Renewed;
@@ -198,7 +198,8 @@ impl Pages {
                 Loadable::Ready(body) => Some(rows(body)),
                 _ => None,
             });
-        let mut all = self.own.song(id).into_iter().chain(pages.flatten());
+        let own = self.own.song(id).into_iter().chain(&*self.library.liked);
+        let mut all = own.chain(pages.flatten());
         all.find(|track| *track.id.0 == *id).cloned()
     }
 
@@ -314,7 +315,7 @@ impl Pages {
     fn load(&mut self, request: PageRequest, store: &Store) {
         let page = match &request {
             PageRequest::Own { query } => Some(self.own.find(query, &self.library)),
-            _ => from_library(&request, store),
+            _ => from_library(&request, &self.library, store),
         };
         let (page, asked) = match page {
             Some(page) => (page, None),
@@ -374,7 +375,20 @@ impl Pages {
 
     /// Forgets the pages of a source, because it is another one now or none.
     pub(crate) fn source_went(&mut self, source: Source, store: &Store) {
+        self.drop_pages(source, |_| true, store);
+    }
+
+    /// Forgets these pages of a source. Those that are open begin again without what was there.
+    fn drop_pages(
+        &mut self,
+        source: Source,
+        is_gone: impl Fn(&PageRequest) -> bool,
+        store: &Store,
+    ) {
         for (request, is_open) in self.of(source) {
+            if !is_gone(&request) {
+                continue;
+            }
             self.entries.remove(&request);
             self.closed.retain(|closed| *closed != request);
             if is_open {
@@ -403,6 +417,16 @@ impl Pages {
                 self.closed.retain(|closed| *closed != request);
             }
         }
+    }
+
+    /// Forgets what may depend on who is signed in to the catalogue: nothing of it is to stay for
+    /// the next one.
+    pub(crate) fn account_changed(&mut self, store: &Store) {
+        let is_theirs = |request: &PageRequest| {
+            matches!(request, PageRequest::Collection(id)
+                if id.kind == CollectionKind::OnlinePlaylist)
+        };
+        self.drop_pages(Source::YouTube, is_theirs, store);
     }
 
     /// Forgets a group that is gone. If it is open the page says so.
@@ -456,7 +480,11 @@ impl Pages {
                 catalog.search(query, *filter, after, done)
             }
             PageRequest::Explore(what) => self.ask_explore(number, what.clone()),
-            PageRequest::Browse { .. } | PageRequest::Own { .. } => {
+            PageRequest::Browse { view, .. } => {
+                let done = reply_with(inbox, number, PageBody::Search);
+                catalog.mine(*view, after, done)
+            }
+            PageRequest::Own { .. } => {
                 let _ = inbox.send(Message::Page(number, Err(Problem::Unavailable)));
                 return (number, None);
             }
@@ -672,7 +700,7 @@ impl Pages {
                 self.closed.retain(|closed| *closed != request);
                 continue;
             }
-            match from_library(&request, store) {
+            match from_library(&request, &self.library, store) {
                 Some(page) => {
                     let entry = self.entries.get_mut(&request);
                     if let Some(entry) = entry.filter(|entry| *entry.page != page) {
@@ -728,7 +756,7 @@ impl Pages {
             }
             let page = match request {
                 PageRequest::Own { query } => Some(self.own.find(query, &self.library)),
-                _ => from_library(request, store),
+                _ => from_library(request, &self.library, store),
             };
             if let Some(page) = page.filter(|page| *entry.page != *page) {
                 entry.page = Arc::new(page);
@@ -753,7 +781,7 @@ impl Pages {
             Some(entry) if matches!(*entry.page, Loadable::Ready(_)) => {
                 Some(Arc::clone(&entry.page))
             }
-            _ => from_library(&request, store).map(Arc::new),
+            _ => from_library(&request, &self.library, store).map(Arc::new),
         }
     }
 
@@ -1001,13 +1029,23 @@ pub(crate) fn songs(body: &PageBody) -> Option<(&Collection, &Arc<[Arc<Track>]>)
 }
 
 /// A page that the library answers. `None` for one to ask the catalogue for.
-fn from_library(request: &PageRequest, store: &Store) -> Option<Loadable<PageBody>> {
+fn from_library(
+    request: &PageRequest,
+    library: &Library,
+    store: &Store,
+) -> Option<Loadable<PageBody>> {
     let PageRequest::Collection(id) = request else {
         return None;
     };
     let ours = matches!(id.kind, CollectionKind::Playlist | CollectionKind::Liked)
         || Source::of(&id.id) == Source::Local;
     match store.collection(id) {
+        // With those of the account, which are not kept.
+        Ok(Some(PageBody::Playlist(mut liked))) if id.kind == CollectionKind::Liked => {
+            liked.tracks = Arc::clone(&library.liked);
+            liked.summary.detail = counted(library.liked.len()).into();
+            Some(Loadable::Ready(PageBody::Playlist(liked)))
+        }
         Ok(Some(body)) => Some(Loadable::Ready(body)),
         Ok(None) if ours => Some(Loadable::Failed(Problem::Unavailable)),
         Ok(None) => None,

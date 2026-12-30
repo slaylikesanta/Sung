@@ -51,6 +51,14 @@ READERS = 16
 LOUDNESS_OF_ZERO = -7.0
 
 
+# The playlist the site keeps the liked songs in, and those it makes for everybody besides: episodes
+# for later, and new ones.
+LIKED = "LM"
+KEPT_THERE = (LIKED, "SE", "RDPN")
+# What ytmusicapi says as well for who it is.
+AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+
 class Unavailable(Exception):
     """What was asked for is not there."""
 
@@ -171,6 +179,14 @@ def collection(item):
     return {"kind": kind, "id": name, "title": title, "detail": detail, "art": art(item)}
 
 
+def cookie_header(text):
+    """What a browser would send to the site from a file in the format of Netscape."""
+    parts = (line.removeprefix("#HttpOnly_").split("\t") for line in text.splitlines())
+    sites = (".youtube.com", ".music.youtube.com", "music.youtube.com")
+    found = {part[5]: part[6] for part in parts if len(part) == 7 and part[0] in sites}
+    return "; ".join(f"{name}={value}" for name, value in found.items())
+
+
 def collections(items):
     return each(collection, items)
 
@@ -222,13 +238,75 @@ class Browse:
         import requests
         from ytmusicapi import YTMusic
 
-        # The library sets no time limit of its own.
-        session = requests.Session()
-        session.request = functools.partial(session.request, timeout=15)
-        self.music = YTMusic(requests_session=session)
+        def begin(**whose):
+            # The library sets no time limit of its own. Each has its own session, or what the site
+            # says to somebody who is signed in would come along with the other questions.
+            session = requests.Session()
+            session.request = functools.partial(session.request, timeout=15)
+            return YTMusic(requests_session=session, **whose)
+
+        self.begin = begin
+        self.music = begin()
+        # The file with cookies and when it was made, and the library for who they belong to.
+        self.whose = (None, None)
         # For questions that take several requests. Not the pool that answers questions, whose
         # threads would wait for each other.
         self.several = ThreadPoolExecutor(5)
+
+    def account(self, ask):
+        """The library for the person whose cookies these are."""
+        file = tuple(ask["cookies"])
+        known, music = self.whose
+        if known != file:
+            text = pathlib.Path(file[0]).read_text("utf-8", "replace")
+            headers = {
+                "cookie": cookie_header(text),
+                # Made anew for each question. That it is there says how one is signed in.
+                "authorization": "SAPISIDHASH",
+                "origin": "https://music.youtube.com",
+                "x-goog-authuser": "0",
+                "user-agent": AGENT,
+                "accept": "*/*",
+                "content-type": "application/json",
+            }
+            music = self.begin(auth=headers)
+            self.whose = (file, music)
+        return music
+
+    def signed(self, ask, work):
+        """What `work` finds as this person. The site does not say that a visit is over: what was
+        asked for is then empty or has another shape."""
+        music = self.account(ask)
+        try:
+            found = work(music)
+        except (KeyError, IndexError, TypeError):
+            found, wrong = None, sys.exc_info()[1]
+        else:
+            wrong = None
+        if not found:
+            try:
+                music.get_account_info()
+            except (KeyError, IndexError, TypeError):
+                raise Unavailable("sign in again") from None
+        if wrong:
+            raise wrong
+        return found
+
+    def mine(self, ask):
+        """What the person has at the site. Nothing there is changed."""
+        lists, songs, goes_on = [], [], None
+        if ask["name"] == "liked":
+            after = ask["after"]
+            limit = MOST_TRACKS if after else FIRST_TRACKS
+            page = self.signed(ask, lambda music: music.get_playlist(LIKED, limit=limit))
+            rows = page["tracks"]
+            songs = tracks(rows[after:])
+            goes_on = len(rows) if not after and len(rows) >= FIRST_TRACKS else None
+        else:
+            rows = self.signed(ask, lambda music: music.get_library_playlists(limit=None))
+            lists = [one for one in collections(rows) if one["id"] not in KEPT_THERE]
+        found = {"top": None, "tracks": songs, "albums": [], "artists": [], "playlists": lists}
+        return {**found, "next": goes_on}
 
     def home(self, ask):
         shelves = (
@@ -284,13 +362,18 @@ class Browse:
         }
 
     def playlist(self, ask):
+        if ask.get("cookies"):
+            return self.signed(ask, lambda music: self.playlist_of(music, ask))
+        return self.playlist_of(self.music, ask)
+
+    def playlist_of(self, music, ask):
         name, after = playlist_id(ask["name"]), ask["after"]
         if name.startswith("RD") and not name.startswith("RDCLAK"):
             # A mix is made up as it plays and has no page.
-            page = self.music.get_watch_playlist(playlistId=name, limit=100)
+            page = music.get_watch_playlist(playlistId=name, limit=100)
             page = {"title": "Mix", **page}
         else:
-            page = self.music.get_playlist(name, limit=MOST_TRACKS if after else FIRST_TRACKS)
+            page = music.get_playlist(name, limit=MOST_TRACKS if after else FIRST_TRACKS)
         rows = page["tracks"]
         songs = tracks(rows[after:])
         there = page.get("trackCount") or 0
@@ -542,13 +625,16 @@ class Stream:
         quick = self.kind(likely, self.QUICK)
         self.give_back(quick, self.loader(likely, self.QUICK, None), 0)
 
-    def formats(self, saver, second):
+    def formats(self, saver, second, rich=False):
         first, second = ("m4a", "webm") if second else ("webm", "m4a")
         # Our downloader needs one file over HTTP, not a list of pieces.
         some = "bestaudio[protocol^=http]"
         if saver:
             some += "[abr<=80]"
-        return f"{some}[ext={first}]/{some}[ext={second}]/{some}/bestaudio[protocol^=http]"
+        usual = f"{some}[ext={first}]/{some}[ext={second}]/{some}/bestaudio[protocol^=http]"
+        # Only who pays gets more than 160 kbit/s, in either of the two.
+        best = f"{some}[abr>=200]"
+        return f"{best}[ext={first}]/{best}[ext={second}]/{usual}" if rich else usual
 
     def kind(self, formats, way):
         """What tells one loader from another. The quick way has nothing to do with an account: the
@@ -614,9 +700,18 @@ class Stream:
         begun, how = time.monotonic(), []
         took = lambda step: how.append(f"{step} by {time.monotonic() - begun:.2f} s")
         page = None
+        if ask.get("account"):
+            try:
+                rich = self.formats(ask["saver"], ask["second"], rich=True)
+                page = self.look_up(ask["name"], rich, self.FULL)
+            except Exception as error:
+                # The visit may have ended. Most songs are there for everybody.
+                if kind_of(error, "resolve") == "offline":
+                    raise
+                took(f"account failed ({type(error).__name__})")
         try:
             # Not if the site refused the same way a moment ago.
-            if ask["quick"]:
+            if page is None and ask["quick"]:
                 page = self.look_up(ask["name"], formats, self.QUICK)
         except Exception as error:
             if kind_of(error, "resolve") == "offline":

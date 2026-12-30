@@ -49,9 +49,7 @@ pub(crate) fn dress(app: &App, cx: &mut Cx<App>) -> bool {
     let mut on_cover = Theme::neutral(background.under_transport().unwrap_or(dark), contrast);
     let seed = background.seed();
     [theme, page] = [theme, page].map(|one| crate::colour::wear(app, &one, seed));
-    if let Some((seed, _)) = crate::colour::source(app, seed, on_cover.dark) {
-        on_cover = on_cover.with_cover(seed);
-    }
+    on_cover = crate::colour::wear(app, &on_cover, seed);
     drop(background);
     for one in [&mut theme, &mut page, &mut on_cover] {
         one.shows_focus = settings.stage.focus_ring;
@@ -61,7 +59,6 @@ pub(crate) fn dress(app: &App, cx: &mut Cx<App>) -> bool {
     let before = app.theme.replace(theme);
     app.scenery.dark.set(app.is_page_dark().then_some(page));
     app.glass.set_env(Env {
-        strength: app.strength(),
         increased_contrast: contrast,
         ..Env::of(cx, theme.on_surface)
     });
@@ -135,9 +132,9 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
                 .size(span.width, layout.height)
                 .frame_motion(app.pane_motion())
                 .children(widening::handle(app, &layout, side).map(|handle| {
-                    let high = layout.height - 2.0 * layout.gutter;
+                    let high = layout.pane_height();
                     // From a line on the edge, which has no width that it could stand out of.
-                    let edge = el().absolute(0.0, layout.gutter).size(0.0, high);
+                    let edge = el().absolute(0.0, layout.top).size(0.0, high);
                     let handle = handle.absolute(-before, 0.0).h(high);
                     edge.paint_order(1).child(handle)
                 }))
@@ -156,6 +153,8 @@ pub(crate) fn view(app: &App, cx: &mut Cx<App>) -> El {
         .fill(t.canvas)
         // Always there, so that what comes after it stays what it is.
         .child(behind)
+        // What nothing stands on up there moves the window.
+        .children(window_band(&layout))
         .child(panes)
         .child(app.on_page(|| playing::room(app)))
         .children(
@@ -213,14 +212,26 @@ fn help(t: &Theme) -> HelpLook {
     look
 }
 
+/// The top of the window where macOS has no title bar of its own: whatever can be pressed there
+/// stands over it and keeps its presses.
+pub(crate) fn window_band(layout: &Layout) -> Option<El> {
+    (layout.lights > 0.0).then(|| {
+        el().key("window band")
+            .absolute(0.0, 0.0)
+            .size(layout.width, metrics::HEADER)
+            .a11y_hidden()
+            .window_drag()
+    })
+}
+
 /// A pane on the canvas. When the panes make room for one another their edges move on a spring,
 /// and what they hold is laid out for its new width at once and goes there with them, so text
 /// never wraps anew on the way.
 fn pane(app: &App, layout: &Layout, span: Span, content: El) -> El {
     let radius = if layout.compact() { 0.0 } else { shape::LARGE };
     col()
-        .absolute(span.x, layout.gutter)
-        .size(span.width, layout.height - 2.0 * layout.gutter)
+        .absolute(span.x, layout.top)
+        .size(span.width, layout.pane_height())
         .radius(radius)
         .clip_rounded(radius)
         .fill(app.ground())
@@ -237,8 +248,8 @@ fn pane(app: &App, layout: &Layout, span: Span, content: El) -> El {
 fn main_ground(app: &App, layout: &Layout) -> El {
     let with_side = app.drawn.side.is_some() != layout.side.is_some();
     el().key("main ground")
-        .absolute(layout.main.x, layout.gutter)
-        .size(layout.main.width, layout.height - 2.0 * layout.gutter)
+        .absolute(layout.main.x, layout.top)
+        .size(layout.main.width, layout.pane_height())
         .radius(if layout.compact() { 0.0 } else { shape::LARGE })
         .fill(app.ground())
         .frame_motion(if with_side {
@@ -359,8 +370,8 @@ fn deck(app: &App, layout: &Layout) -> El {
             app.theme().surface
         })
         .children(app.weather(
-            [layout.main.x, layout.gutter],
-            [layout.main.width, layout.height - 2.0 * layout.gutter],
+            [layout.main.x, layout.top],
+            [layout.main.width, layout.pane_height()],
         ));
     let page = col()
         .key(format!("visit {}", app.nav.number()))
@@ -429,11 +440,17 @@ fn rail(app: &App, layout: &Layout) -> El {
             arrives(app, to, item)
         }));
     // Where the chosen item begins: under the button on top, or at the foot.
+    // The window's own buttons stand over the first one.
+    let above = if layout.lights > 0.0 {
+        metrics::LIGHTS_FOOT
+    } else {
+        space::S
+    };
     let marked = if settings {
         layout.height - space::S - metrics::RAIL_ITEM
     } else {
         let before = Destination::ALL.iter().position(|to| *to == app.nav.at());
-        space::S
+        above
             + metrics::TARGET
             + space::XS
             + before.unwrap_or(0) as f32 * (metrics::RAIL_ITEM + space::XS)
@@ -446,7 +463,8 @@ fn rail(app: &App, layout: &Layout) -> El {
         .size(layout.rail, layout.height)
         // With the panes beside it (S `WideNavigationRail.kt`, default spatial).
         .frame_motion(app.pane_motion())
-        .py(space::S)
+        .pt(above)
+        .pb(space::S)
         .role("navigation")
         .label("Navigation")
         .child(rail_marker(t, marked, layout.rail, open))

@@ -280,7 +280,7 @@ impl App {
         // The view knows the place a frame later, and by then the panel has set out.
         tx.read_layout(place_of(&key), move |app: &mut App, place, tx| {
             let layout = app.layout.get();
-            let top = layout.gutter + crate::tops::reaches(app, app.nav.page(), &layout);
+            let top = layout.top + crate::tops::reaches(app, app.nav.page(), &layout);
             let foot = layout.height - layout.floating().max(layout.gutter);
             let main = layout.main;
             let is_seen = place.is_some_and(|[x, y, wide, high]| {
@@ -445,7 +445,7 @@ fn seat(app: &App, from: Option<Rect>) -> Seat {
     let layout = app.layout.get();
     let (window, gap) = ([layout.width, layout.height], space::S);
     let (left, right) = (layout.main.x + gap, layout.main.end() - gap);
-    let top = layout.gutter + gap;
+    let top = layout.top + gap;
     let foot = layout.height - layout.floating().max(layout.gutter) - gap;
     let (wide, high) = (PANEL.0.min(right - left), PANEL.1.min(foot - top));
     if wide < LEAST.0 || high < LEAST.1 {

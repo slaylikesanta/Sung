@@ -113,8 +113,6 @@ impl Group {
             .a11y_hidden()
             .effect_data([f32::from_bits(self.id), 0.0, 0.0, 0.0])
             .effect_bleed(BLEED)
-            .effect_backdrop(true)
-            .effect_backdrop_bounded(true)
             .on_layout_any(move |_, tx| {
                 // The handler exists to hold this: the stage forgets the group when the element
                 // and with it the handler is dropped.

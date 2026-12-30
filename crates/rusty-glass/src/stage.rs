@@ -7,7 +7,7 @@ use crate::env::{Air, Env, Weather};
 use crate::group::Group;
 use crate::material::Glass;
 use crate::piece::{Area, Body, Lives, Parent, Piece, Place, Pull, Spec};
-use crate::render::{Draw, MAX_PIECES, frost};
+use crate::render::{Draw, MAX_PIECES};
 use crate::selection::Marker;
 
 /// The largest step motion takes, in seconds. After a stall things continue, they do not leap.
@@ -86,7 +86,7 @@ impl Stage {
         self.0.borrow().env
     }
 
-    /// Starts a group: pieces that share one surface, can join, and push each other.
+    /// Starts a group: pieces that are painted together and push each other.
     ///
     /// `key` tells groups of one window apart. The same key in the next run of the view is the
     /// same group, and its motion goes on.
@@ -323,17 +323,10 @@ impl Stage {
                 .filter_map(|(body, piece)| Some(piece.shape(&body?, scale)))
                 .take(MAX_PIECES)
                 .collect();
-            // From all pieces, also those that are away, so that it does not change when they come.
-            let height = state
-                .pieces
-                .iter()
-                .filter_map(|p| p.place)
-                .map(|place| place.short() * 2.0)
-                .fold(0.0, f32::max);
             draws.push(Draw {
                 slot: surface.slot,
                 shapes,
-                style: air.style(frost(height)),
+                border: air.border(),
             });
         }
         let step = inner.pace(dt);
@@ -396,7 +389,7 @@ impl GroupState {
         Pull {
             strain: children()
                 .filter(|_| !air.reduced_motion)
-                .map(|p| p.strain(&place))
+                .map(Piece::strain)
                 .fold(0.0, f32::max),
             // One that is still out keeps the row open.
             kept: children()
@@ -454,5 +447,5 @@ impl GroupState {
 
 /// The material a group's own element falls back to when it has too many pieces.
 pub(crate) fn flat(glass: &Glass) -> rune::Color {
-    crate::colour::decode(glass.look.flat())
+    crate::colour::decode(glass.look.tone)
 }

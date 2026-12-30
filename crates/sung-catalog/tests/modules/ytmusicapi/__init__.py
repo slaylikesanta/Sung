@@ -54,8 +54,22 @@ PODCAST = {"resultType": "podcast", "title": "Talk", "browseId": "MPSPtalk"}
 
 
 class YTMusic:
-    def __init__(self, requests_session):
+    def __init__(self, requests_session, auth=None):
         self.count = 0
+        self.cookie = (auth or {}).get("cookie", "")
+
+    def get_account_info(self):
+        if "SID=good" not in self.cookie:
+            raise KeyError("accountName")
+        return {"accountName": "Someone"}
+
+    def get_library_playlists(self, limit):
+        # As the site does it when a visit is over: no error, and nothing there.
+        if "SID=good" not in self.cookie:
+            return []
+        liked = {"title": "Liked Music", "playlistId": "LM", "thumbnails": pictures("liked")}
+        own = {"title": "Mine", "playlistId": "PLprivate", "thumbnails": pictures("mine")}
+        return [liked, {**own, "author": [{"name": "Someone"}], "count": "2"}]
 
     def search(self, query, filter=None, limit=20):
         if query == "slow":
@@ -136,7 +150,9 @@ class YTMusic:
 
     def get_playlist(self, name, limit):
         assert not name.startswith("VL")
-        if name == "PLlong":
+        if name in ("LM", "PLprivate") and "SID=good" not in self.cookie:
+            raise KeyError("Unable to find 'contents'")
+        if name in ("PLlong", "LM"):
             songs = [{**SONG, "videoId": f"song{number:07}"} for number in range(min(limit, 5000))]
             author = {"name": "Someone"}
             return {"title": "Long", "author": author, "tracks": songs, "trackCount": 5000}

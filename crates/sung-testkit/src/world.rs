@@ -743,6 +743,7 @@ fn queue() -> Queue {
 fn library(liked: usize) -> Library {
     let row = |kind, count: usize| (0..count).map(|n| collection(kind, n)).collect();
     Library {
+        online: Arc::default(),
         ready: true,
         liked: tracks(liked),
         playlists: (0..10)

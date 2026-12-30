@@ -113,6 +113,11 @@ pub const NAV_FOLD_HEIGHT: f32 = 680.0;
 
 /// A page's header (T `AppBarSmallTokens`: 64).
 pub const HEADER: f32 = 64.0;
+/// Where the first of a macOS window's three buttons stands on the content: in the middle of the
+/// rail's width, and in one line with the controls at the top.
+pub const LIGHTS: (f32, f32) = (10.0, 25.0);
+/// Where the content under them begins.
+pub const LIGHTS_FOOT: f32 = 48.0;
 /// One of the kinds in a choice over a page, wide enough for "Playlists".
 pub const CHOICE: f32 = 90.0;
 /// From here the choice of the library stands on one line with its buttons: four cells and their
@@ -352,15 +357,10 @@ pub const FACES: f32 = 104.0;
 /// The glyphs of previous and next on the now playing page (T `IconButtonLargeTokens`,
 /// `IconSize`: 32, with 16 on either side in the narrow width).
 pub const SIDE_GLYPH: f32 = 32.0;
-/// The slider for how much glass there is, its percentage, and the cover beside it with the
-/// piece of glass on that.
+/// A slider beside the name of a setting.
 pub const LEVEL: f32 = 200.0;
-/// Room for "100%".
+/// Room for "100%" beside it.
 pub const LEVEL_WORDS: f32 = 44.0;
-/// The cover.
-pub const SAMPLE: (f32, f32) = (112.0, 72.0);
-/// The glass: three small glyphs, 12 in from its ends.
-pub const SAMPLE_GLASS: (f32, f32) = (100.0, 40.0);
 /// The least room in a group of settings for all of that beside a name.
 pub const LEVEL_BESIDE: f32 = 500.0;
 

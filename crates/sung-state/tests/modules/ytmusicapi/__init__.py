@@ -28,8 +28,11 @@ def album(name):
 
 
 class YTMusic:
-    def __init__(self, requests_session):
+    def __init__(self, requests_session, auth=None):
         pass
+
+    def get_library_playlists(self, limit):
+        return [{"title": "Mine", "playlistId": "PLmine", "thumbnails": []}]
 
     def search(self, query, filter=None, limit=20):
         if query.startswith("slow"):

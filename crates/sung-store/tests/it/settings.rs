@@ -85,7 +85,7 @@ fn the_first_steps_are_shown_until_they_are_done_and_only_where_nothing_was() {
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join("config");
     fs::create_dir_all(&config).unwrap();
-    fs::write(config.join("settings.toml"), "glass = 20\n").unwrap();
+    fs::write(config.join("settings.toml"), "speed = 120\n").unwrap();
     let (_store, saved, _inbox) = open(home.path());
     assert!(saved.settings.welcomed);
 }
@@ -242,7 +242,7 @@ fn nobody_else_can_read_the_settings() {
     let home = tempfile::tempdir().unwrap();
     let path = home.path().join("config/settings.toml");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, "glass = 10\n").unwrap();
+    fs::write(&path, "speed = 110\n").unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
     let (store, saved, inbox) = open(home.path());
     let mut settings = saved.settings;

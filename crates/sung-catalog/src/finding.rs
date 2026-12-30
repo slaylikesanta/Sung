@@ -101,6 +101,12 @@ impl Sounds {
             cancel: finding.cancel.clone(),
             asked: Arc::clone(&finding.asked),
         };
+        if question.with_account() {
+            // Only there the site hears who asks. It is needed for the next song as well.
+            self.missed.store(true, Ordering::Relaxed);
+            question.ask_helper(true, done);
+            return finding;
+        }
         let Some(site) = self.site.clone() else {
             question.ask_helper(true, done);
             return finding;
@@ -188,11 +194,18 @@ struct Question {
 }
 
 impl Question {
+    /// Whether to ask as the person who is signed in, who may get better sound for it. Not if that
+    /// just led to an address that is no good, and not where less data is wanted.
+    fn with_account(&self) -> bool {
+        !(self.cookies.is_null() || self.want.saver || self.want.anew)
+    }
+
     /// Has `yt-dlp` find the song. `quick` lets it try the way first that asks for no JavaScript.
     ///
     /// It does not say how loud a song is. That is asked for beside it, which takes less time, and
     /// goes into the answer if it is there by then.
     fn ask_helper(self, quick: bool, done: impl FnOnce(Result<Sound, Error>) + Send + 'static) {
+        let account = self.with_account();
         let Want {
             saver,
             second,
@@ -201,7 +214,7 @@ impl Question {
         } = self.want;
         let question = json!({
             "op": "resolve", "name": self.video, "saver": saver, "second": second, "anew": anew,
-            "cookies": self.cookies, "quick": quick,
+            "cookies": self.cookies, "quick": quick, "account": account,
         });
         let said = Arc::new(Mutex::new(None));
         let heard = Arc::clone(&said);

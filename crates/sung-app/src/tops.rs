@@ -15,7 +15,7 @@ use rune::{Anim, El, HasPopup, TextStyle, Tx, el, icon, row, text};
 use rusty_glass::{Edge, Glass, Selection, scroll_edge};
 use sung_assets::{BACK, CLOSE, MORE, PLUS, SEARCH, SETTINGS, SHUFFLE, TRASH};
 use sung_model::{CollectionId, CollectionKind, Loadable, PageBody, PageRequest, Source, View};
-use sung_theme::{Theme, metrics, motion, space, state, type_scale};
+use sung_theme::{Theme, metrics, motion, space, type_scale};
 use sung_ui::{Field, IconButton, heading, weighed};
 
 use crate::App;
@@ -389,17 +389,10 @@ fn across(buttons: usize) -> f32 {
 pub(crate) fn over(app: &App) -> El {
     let layout = app.layout.get();
     let head = head(app);
-    let (glass, _) = player::glass(app);
-    // Over a photo they are as clear as glass gets, and turn into the other when it has gone.
-    let glass = if head.photo && !app.titled {
-        Glass::clear()
-    } else {
-        glass
-    };
-    let on_glass = player::on_glass(app, &glass);
+    let (glass, on_glass) = player::glass(app);
     let margin = layout.class.margin();
     let Span { x, width } = layout.main;
-    let top = layout.gutter + space::S;
+    let top = layout.top + space::S;
     let mut group = app.glass.group("tops");
     // They hang on the edges of the panes.
     let put = |el: El, x: f32, y: f32| el.absolute(x, y).frame_motion(app.pane_motion());
@@ -489,7 +482,7 @@ pub(crate) fn over(app: &App) -> El {
     let all = el()
         .key("tops")
         .absolute(0.0, 0.0)
-        .size(layout.width, layout.gutter + metrics::SEARCH_TOP)
+        .size(layout.width, layout.top + metrics::SEARCH_TOP)
         // Over the pages, which come after it for the keyboard.
         .paint_order(1)
         .role("toolbar")
@@ -497,7 +490,7 @@ pub(crate) fn over(app: &App) -> El {
         .child(put(back, x + margin, top))
         .child(put(title, x + margin + beside, top))
         .child(put(tabs, tabs_at[0], tabs_at[1]))
-        .child(put(kinds, x + margin, layout.gutter + metrics::HEADER))
+        .child(put(kinds, x + margin, layout.top + metrics::HEADER))
         .child(put(list_actions, list_actions_at, top))
         .child(put(field, x + margin, top))
         .child(put(results, x + margin, top + metrics::FIELD + space::S))
@@ -669,7 +662,7 @@ fn library_choice(
         .quick()
         .child(marks)
         .el();
-    let top = layout.gutter + if in_line { space::S } else { metrics::HEADER };
+    let top = layout.top + if in_line { space::S } else { metrics::HEADER };
     (piece, [span.x + margin, top])
 }
 
@@ -829,7 +822,7 @@ pub(crate) fn marks(
     /// Under this it does not fit in the smaller one either, unless its letters stand closer:
     /// "Playlists" is 50.8 wide, and six kinds beside the open rail have 49 each.
     const TIGHT: f32 = 52.0;
-    let (fill, ink) = app.glass.env().chosen(glass, state::SELECTED);
+    let (fill, ink) = app.theme().picked();
     let quiet = rune::Live::new(player::quiet_ink(&app.glass.env(), glass));
     let mut marks = Selection::new(&app.glass, key, chosen, &quiet)
         .label(label)

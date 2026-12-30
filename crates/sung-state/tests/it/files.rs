@@ -6,8 +6,8 @@ use std::process::Command as Program;
 use std::sync::Arc;
 
 use sung_model::{
-    Art, CollectionId, Command, Crop, Edit, Fact, Loadable, PageBody, PageRequest, Problem,
-    Question, Setting, Snapshot, Source, Status, Track,
+    Art, CollectionId, CollectionKind, Command, Crop, Edit, Fact, Loadable, PageBody, PageRequest,
+    Problem, Question, Secret, Setting, Snapshot, Source, Status, Track,
 };
 
 use crate::rig::{Rig, texts, track};
@@ -306,4 +306,69 @@ fn cookies_open_songs_that_need_a_login_until_they_are_forgotten() {
     assert!(!kept.exists());
     rig.play(&["adult-4"]);
     rig.until(refused);
+}
+
+/// The page where one signs in hands over the same as a file, but nothing of it is on the disk
+/// before it is among the secrets.
+#[test]
+fn signing_in_opens_them_as_well() {
+    let mut rig = Rig::new();
+    let line = |site: &str| format!("{site}\tTRUE\t/\tTRUE\t1900000000\tSID\tsecret-word\n");
+    rig.send(Command::SignIn(Secret::new("<html>")));
+    rig.until(|now| {
+        texts(now)
+            .iter()
+            .any(|text| text.contains("did not sign you in"))
+    });
+    let visit = Command::SignIn(Secret::new(&line(".youtube.com")));
+    assert!(!format!("{visit:?}").contains("secret-word"));
+    rig.send(visit);
+    let now = rig.until(|now| now.sources.cookies.is_some());
+    assert!(!format!("{now:?}").contains("secret-word"));
+    rig.until(|now| texts(now).last() == Some(&"Signed in to YouTube"));
+    rig.play(&["adult-1"]);
+    rig.until_playing("adult-1");
+}
+
+/// What is in the account stands in the library with what is kept here, and is not left there for
+/// who has signed out.
+#[test]
+fn what_is_in_an_account_is_in_the_library_until_one_signs_out() {
+    let mut rig = Rig::new();
+    let song = track("tone-l0");
+    rig.send(Command::Edit(Edit::Like(Arc::clone(&song), true)));
+    rig.send(Command::Edit(Edit::Like(track("tone-mine"), true)));
+    let liked = |now: &Snapshot| now.library.liked.len();
+    rig.until(|now| liked(now) == 2);
+    let line = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tgood\n";
+    rig.send(Command::SignIn(Secret::new(line)));
+    // One of the 250 there is liked here as well.
+    let now = rig.until(|now| liked(now) == 251 && now.library.online.len() == 1);
+    assert_eq!(&*now.library.liked[0].id.0, "tone-mine");
+    assert_eq!(&*now.library.liked[1].id.0, "tone-l0");
+    assert!(now.library.playlists.is_empty());
+    // It is one list to whoever opens or plays it.
+    let id = CollectionId {
+        kind: CollectionKind::Liked,
+        id: "".into(),
+    };
+    let page = PageRequest::Collection(id.clone());
+    rig.send(Command::Open(page.clone()));
+    rig.until(|now| {
+        matches!(now.page(&page), Some(Loadable::Ready(PageBody::Playlist(list)))
+            if list.tracks.len() == 251 && &*list.summary.detail == "251 songs")
+    });
+    rig.send(Command::PlayCollection { id, shuffle: false });
+    rig.until(|now| now.queue.items.len() == 251);
+    // Nothing changes there, and that is said.
+    rig.send(Command::Edit(Edit::Like(song, false)));
+    let now = rig.until(|now| {
+        texts(now)
+            .iter()
+            .any(|text| text.contains("liked on YouTube"))
+    });
+    assert_eq!(liked(&now), 251);
+    rig.send(Command::ForgetCookies);
+    let now = rig.until(|now| liked(now) == 1);
+    assert!(now.library.online.is_empty());
 }

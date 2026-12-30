@@ -14,11 +14,11 @@ use sung_ui::{Button, Item, Look, Slider, chip, group, line, paragraph};
 use crate::App;
 use crate::app::Naming;
 use crate::dial::Dial;
-use crate::level::reading;
 use crate::nav::Page;
 use crate::overlays::Act;
 use crate::parts::page as frame;
 use crate::settings::{Entry, choice, entry, entry_over, toggle};
+use crate::sliders::reading;
 use crate::{details, tone};
 
 /// What the row in Settings is found by beside its name.

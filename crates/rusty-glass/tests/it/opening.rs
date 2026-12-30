@@ -385,12 +385,9 @@ fn text_on_a_fill_can_be_read_over_anything() {
             }) else {
                 return;
             };
-            for (strength, increased_contrast) in
-                [(0.0, false), (0.5, false), (1.0, false), (0.5, true)]
-            {
+            for increased_contrast in [false, true] {
                 rig.stepper.update(|state, _| {
                     state.env = Some(Env {
-                        strength,
                         increased_contrast,
                         ..Env::default()
                     });
@@ -409,7 +406,7 @@ fn text_on_a_fill_can_be_read_over_anything() {
                     let found = contrast(ground, ink);
                     assert!(
                         found >= BODY_CONTRAST - 0.05,
-                        "{what} has {found} on page {page} at {strength}, {increased_contrast}"
+                        "{what} has {found} on page {page}, {increased_contrast}"
                     );
                 }
                 if increased_contrast {

@@ -40,7 +40,7 @@ const BEGUN: f32 = 96.0;
 #[expect(clippy::cast_precision_loss, reason = "a handful")]
 pub(crate) fn beside(app: &App) -> bool {
     let layout = app.layout.get();
-    let high = layout.height - 2.0 * layout.gutter - tops::high(app) - layout.floating();
+    let high = layout.pane_height() - tops::high(app) - layout.floating();
     layout.main.width >= metrics::SECTIONS_BESIDE
         && high >= space::S + metrics::TARGET * ALL.len() as f32
 }
@@ -124,7 +124,7 @@ pub(crate) fn followed(app: &App, title: &str, section: El) -> El {
         return section;
     }
     let layout = app.layout.get();
-    let page = layout.height - 2.0 * layout.gutter;
+    let page = layout.pane_height();
     let section = if i + 1 == ALL.len() {
         section.min_h(page - tops::high(app) - space::S - bottom(app))
     } else {
@@ -145,7 +145,7 @@ impl App {
         if let Some(top) = self.sections.tops.get(i) {
             top.set(y);
         }
-        let line = self.layout.get().gutter + tops::high(self) + BEGUN;
+        let line = self.layout.get().top + tops::high(self) + BEGUN;
         let begun = |top: &Cell<f32>| top.get() <= line;
         let now = self.sections.tops.iter().rposition(begun).unwrap_or(0);
         std::mem::replace(&mut self.sections.now, now) != now
@@ -157,7 +157,7 @@ impl App {
             return;
         };
         let scrolled = self.nav.visit().map_or(0.0, |visit| visit.offset);
-        let line = self.layout.get().gutter + tops::high(self) + space::S;
+        let line = self.layout.get().top + tops::high(self) + space::S;
         let to = (scrolled + top - line).max(0.0);
         tx.scroll_to(page_key(self.nav.number()), 0.0, to);
     }

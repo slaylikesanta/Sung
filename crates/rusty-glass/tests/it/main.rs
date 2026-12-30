@@ -7,10 +7,8 @@
     reason = "helpers here are only called by tests, where a failure should stop the test"
 )]
 
-mod large;
 mod material;
 mod opening;
-mod outline;
 mod rig;
 mod screens;
 mod smooth;

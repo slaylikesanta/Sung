@@ -15,6 +15,7 @@ mod leaves;
 #[path = "../gallery/menu.rs"]
 mod menu;
 
+use Event::{Down, Up};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -39,8 +40,6 @@ enum Motion {
 enum Event {
     Down(&'static str),
     Up(&'static str),
-    /// How much glass, seen at rest.
-    Strength(f32),
 }
 
 struct Film {
@@ -53,8 +52,6 @@ struct Film {
     columns: usize,
     events: &'static [(u32, Event)],
 }
-
-use Event::{Down, Strength, Up};
 
 const TRANSPORT: (f32, f32) = (272.0 + MARGIN * 2.0, 96.0 + MARGIN * 2.0);
 const MENU: (f32, f32) = (196.0 + MARGIN * 2.0, 276.0 + MARGIN * 2.0);
@@ -160,19 +157,13 @@ const FILMS: [Film; 10] = [
         ],
     },
     Film {
-        name: "strength",
+        name: "materials",
         motion: Motion::Materials,
         out: true,
         size: MATERIALS,
-        frames: 5,
-        columns: 5,
-        events: &[
-            (0, Strength(0.0)),
-            (1, Strength(0.25)),
-            (2, Strength(0.5)),
-            (3, Strength(0.75)),
-            (4, Strength(1.0)),
-        ],
+        frames: 1,
+        columns: 1,
+        events: &[],
     },
 ];
 
@@ -203,7 +194,6 @@ struct State {
     motion: Motion,
     out: bool,
     page: usize,
-    strength: f32,
 }
 
 impl Default for State {
@@ -217,7 +207,6 @@ impl Default for State {
             motion: Motion::Transport,
             out: false,
             page: 0,
-            strength: 0.5,
         }
     }
 }
@@ -307,7 +296,7 @@ fn materials(state: &State, tone: [Color; 4]) -> El {
         .inked(words("Recently played"))
         .el();
     let loud = group
-        .piece("loud", Glass::regular(strong, on_strong).prominent())
+        .piece("loud", Glass::regular(strong, on_strong))
         .size(120.0, 56.0)
         .pill()
         .inked(words("Play all"))
@@ -315,13 +304,8 @@ fn materials(state: &State, tone: [Color; 4]) -> El {
     let mut row = rune::row().gap(8.0);
     for (key, glass, size, sign) in [
         ("icon", Glass::icon(tone, ink), 64.0, &icons::BACK),
-        (
-            "main",
-            Glass::icon(strong, on_strong).prominent(),
-            128.0,
-            &icons::PAUSE,
-        ),
-        ("clear", Glass::clear(), 88.0, &icons::HEART),
+        ("main", Glass::icon(strong, on_strong), 128.0, &icons::PAUSE),
+        ("clear", Glass::icon(tone, ink), 88.0, &icons::HEART),
     ] {
         let piece = group.piece(key, glass).size(size, 96.0).radius(32.0);
         row = row.child(piece.inked(icon(sign, 30.0)).el());
@@ -337,10 +321,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         (0.97, 0.09, 0.09, 1.0)
     };
     let [tone, ink, strong, on_strong] = [tone, ink, strong, on_strong].map(grey);
-    state.glass.set_env(Env {
-        strength: state.strength,
-        ..Env::of(cx, ink)
-    });
+    state.glass.set_env(Env::of(cx, ink));
     let quiet = Glass::regular(tone, ink);
     let ground = rune::el().absolute(0.0, 0.0).w_full().h_full();
     let ground = match state.ground {
@@ -355,7 +336,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         Motion::Transport => transport(
             state,
             Glass::icon(tone, ink),
-            Glass::icon(strong, on_strong).prominent(),
+            Glass::icon(strong, on_strong),
         ),
         Motion::Materials => materials(state, [tone, ink, strong, on_strong]),
         Motion::Pages => pages(state, quiet, (strong, on_strong)),
@@ -426,15 +407,7 @@ fn shoot(
             if *at != frame {
                 continue;
             }
-            let (Down(key) | Up(key)) = event else {
-                if let Strength(strength) = *event {
-                    stepper.update(|state, _| state.strength = strength);
-                    stepper.step_frame()?;
-                    stepper.runtime_mut().state.glass.settle();
-                    stepper.step_frame()?;
-                }
-                continue;
-            };
+            let (Down(key) | Up(key)) = event;
             let runtime = stepper.runtime_mut();
             let (x, y) = runtime
                 .find(key)
@@ -444,7 +417,7 @@ fn shoot(
                     runtime.pointer_move(x, y);
                     runtime.pointer_down(x, y);
                 }
-                Up(_) | Strength(_) => runtime.pointer_up(x, y),
+                Up(_) => runtime.pointer_up(x, y),
             }
         }
         stepper.step_frame()?;

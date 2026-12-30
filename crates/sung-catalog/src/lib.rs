@@ -40,7 +40,7 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use sung_model::{
     Album, Artist, CollectionId, Explore, Explored, LyricLine, Playlist, SearchFilter,
-    SearchResults, Shelf, Track,
+    SearchResults, Shelf, Track, View,
 };
 use sung_net::{Cancel, Client};
 
@@ -383,7 +383,9 @@ impl Catalog {
         let place = Place::of(after);
         let is_show = id.starts_with(CollectionId::SHOW);
         let op = if is_show { "show" } else { "playlist" };
-        let question = json!({"op": op, "name": id, "after": place.rows()});
+        let cookies = self.signed();
+        let is_signed = !(cookies.is_null() || is_show);
+        let question = json!({"op": op, "name": id, "after": place.rows(), "cookies": cookies});
         let name = id.to_owned();
         self.ask(
             question,
@@ -397,7 +399,13 @@ impl Catalog {
                 } else {
                     pages::playlist
                 };
-                page(site, &name, place.token(), cancel).map(give)
+                let found = page(site, &name, place.token(), cancel);
+                // Here nobody says who asks. It may be one of their own that others do not see.
+                let found = found.map_err(|trouble| match trouble {
+                    Trouble::Unavailable if is_signed => Trouble::Shape,
+                    other => other,
+                });
+                found.map(give)
             },
             only(done),
         )
@@ -560,11 +568,47 @@ impl Catalog {
         want: Want,
         done: impl FnOnce(Result<Sound, Error>) + Send + 'static,
     ) -> Finding {
-        let cookies = self.cookies.lock().as_ref().map(|(file, at)| {
+        self.sounds.find(video, want, self.signed(), done)
+    }
+
+    /// The cookies as the helpers are told of them: their file and its time, or null.
+    fn signed(&self) -> Value {
+        let cookies = self.cookies.lock();
+        let cookies = cookies.as_ref().map(|(file, at)| {
             let at = at.duration_since(SystemTime::UNIX_EPOCH);
             json!([file, at.unwrap_or_default().as_nanos().to_string()])
         });
-        self.sounds.find(video, want, json!(cookies), done)
+        json!(cookies)
+    }
+
+    /// What the person who is signed in keeps at the site: with [`View::Liked`] the songs they
+    /// like, the newest first, which go on like [`Self::playlist`], and with [`View::Playlists`]
+    /// their playlists. It is only read.
+    pub fn mine(
+        &self,
+        view: View,
+        after: Option<&str>,
+        done: impl FnOnce(Result<Part<SearchResults>, Error>) + Send + 'static,
+    ) -> Ticket {
+        let cookies = self.signed();
+        let name = match view {
+            View::Liked => "liked",
+            View::Playlists => "playlists",
+            _ => {
+                done(Err(Error::Unavailable));
+                return Arc::new(Slot::default()).into();
+            }
+        };
+        if cookies.is_null() {
+            done(Err(Error::SignIn));
+            return Arc::new(Slot::default()).into();
+        }
+        let after = Place::of(after).rows();
+        let question = json!({"op": "mine", "name": name, "after": after, "cookies": cookies});
+        let answered = move |answer: Result<Value, Error>| {
+            done(answer.and_then(|answer| read(answer).map(|found: wire::Search| found.into())));
+        };
+        self.helpers.browse.ask(question, PAGE, answered).into()
     }
 }
 

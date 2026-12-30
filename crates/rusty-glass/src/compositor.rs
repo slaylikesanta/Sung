@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use rune::compose::{CacheTrim, Compositor, CpuEffectSite, CpuFrame, EffectSlot, Frame};
+use rune::compose::{Compositor, CpuEffectSite, CpuFrame, EffectSlot, Frame};
 use rune::render::{EffectPhase, EffectSite};
 use rune::wgpu;
 
@@ -83,15 +83,11 @@ impl<S: 'static> Compositor<S> for GlassCompositor<S> {
     fn release_gpu(&mut self) {
         self.pass.release_gpu();
     }
-
-    fn trim_caches(&mut self, trim: CacheTrim) -> bool {
-        self.pass.trim_caches(trim)
-    }
 }
 
 /// The same for an app that has a compositor of its own. In its `render`, after
 /// `Frame::prepare_ui`, call [`begin`](Self::begin) once, and [`hook`](Self::hook) in the hook of
-/// `Renderer::draw_with_backdrop`. Its `animating`, `release_gpu` and `trim_caches` pass on to
+/// `Renderer::draw_with_backdrop`. Its `animating` and `release_gpu` pass on to
 /// the methods here. So that the window can open before there is a device, it says yes in
 /// `supports_cpu` and calls [`begin_cpu`](Self::begin_cpu) and [`hook_cpu`](Self::hook_cpu) in
 /// `render_cpu`.
@@ -196,29 +192,9 @@ impl GlassPass {
         self.moving || self.painter.waits()
     }
 
-    /// Bytes of GPU textures held now. Pipelines and uniforms come on top, a few kilobytes that do
-    /// not grow with the window.
-    pub fn texture_bytes(&self) -> u64 {
-        self.painter.texture_bytes()
-    }
-
-    /// How many passes the blur behind the glass took in the last frame.
-    pub fn blur_steps(&self) -> usize {
-        self.painter.steps()
-    }
-
     /// Drops everything made on the device.
     pub fn release_gpu(&mut self) {
         self.painter.release();
-    }
-
-    /// Drops the textures when the window is hidden or memory is short. The next frame makes them
-    /// again. Returns whether there were any.
-    pub fn trim_caches(&mut self, trim: CacheTrim) -> bool {
-        match trim {
-            CacheTrim::Rest { all: true } | CacheTrim::MemoryWarning { .. } => self.painter.trim(),
-            _ => false,
-        }
     }
 }
 

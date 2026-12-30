@@ -26,37 +26,6 @@ fn settings(rig: &mut Rig, with: impl FnOnce(&mut Settings)) {
     rig.wait(0.1);
 }
 
-#[test]
-fn arrow_keys_change_the_glass_by_five() {
-    let mut rig = Rig::named("settings", WIDE);
-    // A press in the middle is where the handle is already, so it asks for nothing.
-    rig.click("set Liquid glass");
-    assert_eq!(rig.asked(), []);
-    while rig.focus().as_deref() != Some("set Liquid glass") {
-        rig.key(Key::Tab);
-    }
-    for (key, percent) in [(Key::Right, 55), (Key::Right, 60), (Key::Left, 55)] {
-        rig.key(key);
-        // The engine has answered none of them yet.
-        assert_eq!(rig.asked(), [Command::Set(Setting::Glass(percent))]);
-        assert_eq!(shown(&mut rig, "set Liquid glass"), format!("{percent}%"));
-    }
-    // What the engine then says holds, whoever changed it.
-    settings(&mut rig, |now| now.glass = 10);
-    assert_eq!(shown(&mut rig, "set Liquid glass"), "10%");
-}
-
-#[test]
-fn the_slider_is_off_while_the_glass_has_to_be_solid() {
-    let mut rig = Rig::named("settings", WIDE);
-    settings(&mut rig, |now| now.high_contrast = true);
-    rig.click("set Liquid glass");
-    rig.key(Key::Right);
-    // The key goes past it to the song, as from anywhere else on the page.
-    let asked = rig.asked();
-    assert!(matches!(asked.as_slice(), [Command::Seek(_)]), "{asked:?}");
-}
-
 const TALL_NARROW: Screen = Screen::new(360.0, 7600.0);
 
 #[test]
@@ -383,14 +352,6 @@ fn what_the_desktop_decides_is_said_and_cannot_be_changed() {
         assert_eq!(rig.asked(), []);
     }
     rig.runtime().set_system_reduced_motion(false);
-    rig.runtime().set_system_reduced_transparency(true);
-    rig.wait(0.2);
-    assert!(!rig.says(said));
-    assert!(rig.find("set Liquid glass").disabled);
-    assert!(rig.says("Solid, as the system asks"));
-    rig.runtime().set_system_reduced_transparency(false);
-    settings(&mut rig, |now| now.high_contrast = true);
-    assert!(rig.says("Solid while the contrast is high"));
 }
 
 /// Every switch of the page: it is told as it is, a press asks for the other, and it turns once

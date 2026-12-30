@@ -52,10 +52,13 @@ libc.workspace = true
 objc2.workspace = true
 objc2-app-kit = { workspace = true, features = [
     "NSApplication",
+    "NSGraphics",
     "NSImage",
     "NSResponder",
     "NSScreen",
+    "NSView",
     "NSWindow",
+    "objc2-core-foundation",
 ] }
 objc2-audio-toolbox.workspace = true
 objc2-core-audio.workspace = true
@@ -72,10 +75,17 @@ objc2-core-foundation = { workspace = true, features = [
 objc2-foundation = { workspace = true, features = [
     "NSArray",
     "NSData",
+    "NSDate",
     "NSDictionary",
     "NSEnumerator",
+    "NSGeometry",
+    "NSHTTPCookie",
+    "NSNotification",
     "NSString",
+    "NSURL",
+    "NSURLRequest",
     "NSValue",
+    "objc2-core-foundation",
 ] }
 objc2-media-player = { workspace = true, features = [
     "block2",
@@ -88,6 +98,17 @@ objc2-media-player = { workspace = true, features = [
     "MPRemoteCommandCenter",
     "MPRemoteCommandEvent",
     "MPRemoteControlTypes",
+] }
+objc2-web-kit = { workspace = true, features = [
+    "block2",
+    "objc2-app-kit",
+    "objc2-core-foundation",
+    "WKHTTPCookieStore",
+    "WKNavigation",
+    "WKNavigationDelegate",
+    "WKWebView",
+    "WKWebViewConfiguration",
+    "WKWebsiteDataStore",
 ] }
 parking_lot.workspace = true
 rustix.workspace = true

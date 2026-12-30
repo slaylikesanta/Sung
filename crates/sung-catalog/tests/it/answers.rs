@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use sung_catalog::{Error, Want};
-use sung_model::{CollectionKind, More, SearchFilter};
+use sung_model::{CollectionKind, More, SearchFilter, View};
 
 use crate::{modules, open, wait};
 
@@ -286,6 +286,74 @@ fn how_loud_a_song_is_when_the_catalogue_says_so() {
     assert_eq!(said("silent0001"), None);
     let quiet = wait(|done| catalog.resolve("song0000001", Want::default(), done));
     assert_eq!(quiet.unwrap().loudness, None, "nobody asked");
+}
+
+/// Who is signed in is asked for as such, and hears the song all the same when that fails.
+#[test]
+fn an_account_gets_better_sound_where_there_is_some() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = open(dir.path(), modules());
+    let file = dir.path().join("cookies.txt");
+    std::fs::write(&file, "").unwrap();
+    let find = |name: &str, want| wait(|done| catalog.resolve(name, want, done)).unwrap().url;
+    let is_rich = |url: &str| url.contains("[abr>=200]");
+    assert!(!is_rich(&find("riddle", Want::default())));
+    catalog.use_cookies(Some((file, SystemTime::now())));
+    let best = find("riddle", Want::default());
+    assert!(best.ends_with("[abr>=200][ext=webm]"), "{best}");
+    let (saver, anew) = (true, true);
+    let less = Want {
+        saver,
+        ..Want::default()
+    };
+    let again = Want {
+        anew,
+        ..Want::default()
+    };
+    for want in [less, again] {
+        assert!(!is_rich(&find("riddle", want)), "{want:?}");
+    }
+    // The stand-in has nothing for an account here.
+    assert!(!is_rich(&find("song0000001", Want::default())));
+    catalog.use_cookies(None);
+    assert!(!is_rich(&find("riddle", Want::default())));
+}
+
+/// What somebody has at the site is read with their cookies, and only with those of the site.
+#[test]
+fn what_is_in_an_account_is_there_for_whom_it_belongs_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = open(dir.path(), modules());
+    let mine = |view, after: Option<&str>| wait(|done| catalog.mine(view, after, done));
+    assert_eq!(mine(View::Liked, None).unwrap_err(), Error::SignIn);
+    let file = dir.path().join("cookies.txt");
+    let sign = |site: &str, word: &str| {
+        let line = format!("#HttpOnly_{site}\tTRUE\t/\tTRUE\t1900000000\tSID\t{word}\n");
+        std::fs::write(&file, line).unwrap();
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(word.len() as u64);
+        catalog.use_cookies(Some((file.clone(), at)));
+    };
+    let private = |done| catalog.playlist("PLprivate", None, done);
+    // The visit is over, which the site does not say.
+    sign(".youtube.com", "ended");
+    assert_eq!(mine(View::Playlists, None).unwrap_err(), Error::SignIn);
+    assert_eq!(mine(View::Liked, None).unwrap_err(), Error::SignIn);
+    assert_eq!(wait(private).unwrap_err(), Error::SignIn);
+    sign(".youtube.com", "good");
+    let lists = mine(View::Playlists, None).unwrap().what.playlists;
+    // The liked songs have a place of their own.
+    let named: Vec<_> = lists
+        .iter()
+        .map(|list| (&*list.id.id, &*list.title))
+        .collect();
+    assert_eq!(named, [("PLprivate", "Mine")]);
+    assert_eq!(wait(private).unwrap().what.tracks.len(), 2);
+    let first = mine(View::Liked, None).unwrap();
+    assert_eq!(first.what.tracks.len(), 100);
+    let rest = mine(View::Liked, first.next.as_deref()).unwrap();
+    assert_eq!((rest.what.tracks.len(), rest.next), (4900, None));
+    assert_eq!(&*rest.what.tracks[0].id.0, "song0000100");
+    assert_eq!(mine(View::Genres, None).unwrap_err(), Error::Unavailable);
 }
 
 /// Whoever has a home directory with such a name does not get in, but has music.

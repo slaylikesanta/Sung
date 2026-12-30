@@ -2,14 +2,13 @@
 //! the next, which is minutes away, and how large the words are, for they would all wrap anew at
 //! every step. The engine is told once, when the handle is let go.
 
-use rune::{Drag, Phase, Tx, row};
+use rune::{Drag, El, Phase, Tx, row};
 use sung_model::{Command, Setting, Settings, Staged};
-use sung_theme::{metrics, space, state};
-use sung_ui::Slider;
+use sung_theme::{Theme, metrics, space, state, type_scale};
+use sung_ui::{Slider, weighed};
 
 use crate::App;
 use crate::dial::Dial;
-use crate::level::reading;
 use crate::settings::{Entry, entry, entry_over};
 
 /// What such a slider sets.
@@ -218,4 +217,15 @@ pub(crate) fn row_of(app: &App, slid: Slid, room: f32) -> Entry {
     } else {
         entry(t, name, detail, control)
     }
+}
+
+/// The value beside a slider. It follows the handle by itself.
+pub(crate) fn reading(t: &Theme, dial: &Dial, said: String) -> El {
+    rune::text(said)
+        .font(weighed(type_scale::tabular(type_scale::LABEL_LARGE)))
+        .color(t.on_surface_variant)
+        .align(rune::Align::End)
+        .w(metrics::LEVEL_WORDS)
+        .a11y_hidden()
+        .live_text(&dial.words)
 }

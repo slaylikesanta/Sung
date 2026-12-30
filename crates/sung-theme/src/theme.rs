@@ -3,8 +3,8 @@
 use rune::Color;
 
 use crate::hct::Rgb;
-use crate::scheme::{Scheme, Theme, colour, content_accent, usual_containers};
-use crate::{contrast, state, wash};
+use crate::scheme::{Scheme, Theme, Variant, colour, content_accent, usual_containers};
+use crate::{contrast, wash};
 
 impl Theme {
     /// Plain white, or plain dark. With `high_contrast` the quiet inks move to the loud ones and
@@ -36,13 +36,34 @@ impl Theme {
     /// The square behind a toggle that is on, or the pill behind the place one is at, and what is
     /// drawn on it, for a control in `ink` on whatever this theme is for.
     ///
-    /// A shade of the ink is enough beside another sign, and it lets glass through. With high
-    /// contrast it is the ink itself.
+    /// Material's tonal container, or with high contrast the ink itself.
     pub fn chosen(&self, ink: Color) -> (Color, Color) {
         if self.high_contrast {
             (ink, contrast::pole(ink))
         } else {
-            (state::selected(ink), ink)
+            self.picked()
+        }
+    }
+
+    /// The fill under what is chosen in a bar, and the ink on it: Material's active indicator
+    /// (T `NavigationBarTokens`, `ActiveIndicatorColor`).
+    pub fn picked(&self) -> (Color, Color) {
+        (self.secondary_container, self.on_secondary_container)
+    }
+
+    /// Every role from the tonal palettes of `source`, surfaces too, as Material's dynamic colour
+    /// has them (M `/styles/color/dynamic/overview`). With high contrast the surfaces stay plain.
+    #[must_use]
+    pub fn with_palette(self, source: Rgb) -> Self {
+        if self.high_contrast {
+            return self.with_accent(source);
+        }
+        Self {
+            shows_focus: self.shows_focus,
+            ..Self::new(
+                &Scheme::new(source, self.dark, Variant::TonalSpot, 0.0),
+                self.dark,
+            )
         }
     }
 

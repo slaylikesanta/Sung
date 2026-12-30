@@ -3,7 +3,7 @@
 use rune::compose::CpuFrame;
 use rune::render::cpu_boot::CpuPainter;
 use rune::{App, AppSpec, Color, Cx, El};
-use rusty_glass::{Edge, Env, Glass, GlassCompositor, GlassPass, scroll_edge, warm};
+use rusty_glass::{Edge, Glass, GlassCompositor, GlassPass, scroll_edge, warm};
 
 use crate::rig::{Dice, Picture, Rig, State, grey};
 
@@ -91,21 +91,12 @@ fn glass_without_a_card_looks_like_glass_with_one() {
     let light = Glass::regular(grey(0.97), grey(0.09));
     let symbol = Glass::icon(grey(0.13), grey(0.93));
     let views: [(&str, View); 3] = [("white", on_white), ("dark", on_dark), ("blue", on_blue)];
-    for (scale, strength, pages) in [
-        (1.0, 0.5, &views[..]),
-        (1.5, 0.5, &views[2..]),
-        (1.0, 0.25, &views[2..]),
-        (1.0, 1.0, &views[2..]),
-    ] {
+    for (scale, pages) in [(1.0, &views[..]), (1.5, &views[2..])] {
         for &(page, view) in pages {
             for (which, glass) in [("dark", dark), ("light", light), ("symbol", symbol)] {
                 let Some(mut rig) = Rig::new(SIZE, scale, |s| {
                     s.view = view;
                     s.quiet = glass;
-                    s.env = Some(Env {
-                        strength,
-                        ..Env::default()
-                    });
                 }) else {
                     return;
                 };
@@ -117,7 +108,7 @@ fn glass_without_a_card_looks_like_glass_with_one() {
                         let (a, b) = (card.pixel(x, y), own.pixel(x, y));
                         assert!(
                             a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 3),
-                            "{which} glass of strength {strength} on a {page} page at {scale}: \
+                            "{which} glass on a {page} page at {scale}: \
                              {a:?} with a card and {b:?} without one at {x}, {y}"
                         );
                     }
@@ -345,27 +336,6 @@ fn pieces_that_meet_look_the_same_without_a_card() {
             assert!(
                 most.0 <= 48 && far <= card.width * card.height / 100,
                 "round {round}, frame {frame}: {far} pixels differ, the most by {most:?}"
-            );
-        }
-    }
-}
-
-/// Glass on a page that fades is not there where nothing is behind it, without a card as well.
-#[test]
-fn glass_over_nothing_is_not_there_without_a_card() {
-    let Some(mut rig) = Rig::new(SIZE, 1.0, |s| s.view = crate::screens::fading) else {
-        return;
-    };
-    rig.settle();
-    let shown = rig.picture();
-    let painted = without_card(&mut rig);
-    for (x, y) in [(44.0, 44.0), (44.0, 66.0), (160.0, 60.0), (138.0, 60.0)] {
-        for (a, b) in shown.at(x, y).into_iter().zip(painted.at(x, y)) {
-            assert!(
-                a.abs_diff(b) <= 3,
-                "{x}, {y}: {:?} {:?}",
-                shown.at(x, y),
-                painted.at(x, y)
             );
         }
     }

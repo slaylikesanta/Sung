@@ -544,32 +544,50 @@ pub(crate) fn where_to_search(app: &App) -> Option<El> {
 pub(crate) fn settings(app: &App) -> Group {
     let kinds = [Kind::Server, Kind::Cider, Kind::Listens];
     let mut rows = places(app, &kinds);
-    rows.push(cookies(app));
+    rows.extend(account(app));
     Group {
         title: "Sources",
         rows,
     }
 }
 
-/// The cookies of a browser. They are only needed for a few songs, so this stands last.
-fn cookies(app: &App) -> Entry {
+/// The account at YouTube: a page where one signs in, and for who cannot use that, the cookies of a
+/// browser. Music comes without it, so this stands last.
+fn account(app: &App) -> Vec<Entry> {
     let t = &app.theme();
-    let since = app.now.sources.cookies;
-    let detail = match since {
-        Some(at) => format!("Added {}", words::ago(at, SystemTime::now())),
-        None => "For songs that need an account".to_owned(),
-    };
-    let button = |label: &str| {
-        Button::new(t, "settings cookies", label, Look::Tonal)
+    let button = |key: &'static str, word: &'static str, label: &str| {
+        Button::new(t, key, word, Look::Tonal)
             .build()
-            .label(format!("{label} YouTube cookies"))
+            .label(label.to_owned())
     };
-    let button = if since.is_some() {
-        button("Remove").on_press(|app: &mut App| app.send(Command::ForgetCookies))
-    } else {
-        button("Add").on_press(|_: &mut App, tx: &mut Tx| files::choose(Purpose::Cookies, tx))
+    if let Some(at) = app.now.sources.cookies {
+        let detail = format!("Added {}", words::ago(at, SystemTime::now()));
+        let out = button("settings cookies", "Sign out", "Sign out of YouTube")
+            .on_press(|app: &mut App| app.send(Command::ForgetCookies));
+        return vec![entry(t, "YouTube account", Some(&detail), out)];
+    }
+    let file = button("settings cookies", "Add", "Add YouTube cookies")
+        .on_press(|_: &mut App, tx: &mut Tx| files::choose(Purpose::Cookies, tx));
+    #[cfg(target_os = "macos")]
+    let (page, instead) = {
+        let sign = button("settings sign in", "Sign in", "Sign in to YouTube").on_press(sign_in);
+        let detail = "The best sound of Premium, and songs that need an account";
+        let page = entry(t, "YouTube account", Some(detail), sign);
+        (Some(page), "From a file, if signing in does not work")
     };
-    entry(t, "YouTube cookies", Some(&detail), button)
+    #[cfg(not(target_os = "macos"))]
+    let (page, instead) = (None, "For the best sound, and songs that need an account");
+    let file = entry(t, "YouTube cookies", Some(instead), file);
+    page.into_iter().chain([file]).collect()
+}
+
+/// Opens the page of Google. The engine hears of it when somebody has signed in there.
+#[cfg(target_os = "macos")]
+fn sign_in(app: &mut App) {
+    let bell = app.bell().clone();
+    sung_native::signin::open(move |text| {
+        bell.send(Command::SignIn(sung_model::Secret::new(&text)));
+    });
 }
 
 /// The folders and each of these connections, with the button that changes it.

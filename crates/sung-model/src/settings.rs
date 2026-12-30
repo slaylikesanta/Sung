@@ -152,9 +152,6 @@ pub struct Settings {
     pub finds: Finds,
     /// Light or dark.
     pub appearance: Appearance,
-    /// How much of a glass there is to the glass, in percent: 0 is a solid surface, 100 the
-    /// clearest there is. What stands on it can be read at every value.
-    pub glass: u8,
     /// Replace movement with fades, on top of what the desktop asks for.
     pub reduce_motion: bool,
     /// Stronger separation between colours.
@@ -244,11 +241,10 @@ impl Default for Settings {
         Self {
             finds: Finds::default(),
             appearance: Appearance::System,
-            glass: 50,
             reduce_motion: false,
             high_contrast: false,
             interface_size: None,
-            colour: Colour::Plain,
+            colour: Colour::Cover,
             compact: false,
             layouts: Arc::default(),
             side_width: 0,
@@ -294,8 +290,6 @@ pub enum Setting {
     Finds(Find),
     /// See [`Settings::appearance`].
     Appearance(Appearance),
-    /// See [`Settings::glass`]. More than 100 is 100.
-    Glass(u8),
     /// See [`Settings::reduce_motion`].
     ReduceMotion(bool),
     /// See [`Settings::high_contrast`].
@@ -440,7 +434,6 @@ impl Settings {
     #[must_use]
     pub fn bounded(mut self) -> Self {
         self.finds = self.finds.bounded();
-        self.glass = self.glass.min(100);
         self.interface_size = self.interface_size.map(nearest_interface);
         self.side_width = side_width(self.side_width);
         self.speed = nearest_speed(self.speed);
@@ -469,7 +462,6 @@ impl Settings {
         match setting {
             Setting::Finds(choice) => self.finds.apply(choice),
             Setting::Appearance(value) => self.appearance = value,
-            Setting::Glass(value) => self.glass = value.min(100),
             Setting::ReduceMotion(value) => self.reduce_motion = value,
             Setting::HighContrast(value) => self.high_contrast = value,
             Setting::InterfaceSize(value) => {

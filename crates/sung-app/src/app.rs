@@ -12,6 +12,7 @@ use sung_model::{
     Appearance, Art, CollectionId, Command, Loadable, Notice, PageRequest, Problem, Question,
     QueueItem, Shelf, Snapshot, Source, Status, Track,
 };
+use sung_theme::hct::Rgb;
 use sung_theme::{Theme, motion};
 use sung_ui::Covers;
 
@@ -25,7 +26,6 @@ use crate::choosing::{self, Chosen};
 use crate::columns::Shaping;
 use crate::connect::Form;
 use crate::covering::Cropping;
-use crate::dial::Dial;
 use crate::engine::Engine;
 use crate::first::First;
 use crate::handing::Over;
@@ -33,7 +33,6 @@ use crate::inside::{Inside, Shelves};
 use crate::jumping::Jump;
 use crate::keeping::Hidden;
 use crate::layout::{Layout, Open};
-use crate::level;
 use crate::menus::Menus;
 use crate::mini::Mini;
 use crate::moving::{Guard, Panes, Room};
@@ -440,7 +439,12 @@ pub struct App {
     pub(crate) shelves: Shelves,
     pub(crate) transport: Transport,
     /// The slider for the glass in Settings.
-    pub(crate) level: Dial,
+    /// Whether the window has no title bar, so that its own buttons stand on the content.
+    pub(crate) immersive: bool,
+    /// Where the window's own buttons on the content end: from the left and from the top.
+    pub(crate) lights: Cell<[f32; 2]>,
+    /// The palettes made lately: from which colour, for which theme.
+    pub(crate) palettes: RefCell<Vec<(Rgb, Theme, Theme)>>,
     /// The one for how long songs overlap.
     pub(crate) sliders: Sliders,
     /// The row of a list the keyboard was in last. See [`near`](crate::jumping::near).
@@ -637,7 +641,9 @@ impl App {
             inside: None,
             shelves: Shelves::default(),
             transport: Transport::default(),
-            level: level::dial(),
+            immersive: false,
+            lights: Cell::default(),
+            palettes: RefCell::default(),
             sliders: Sliders::default(),
             near: None,
             beneath: None,
@@ -721,7 +727,6 @@ impl App {
         app.begin();
         app.load_pages();
         app.transport.show_volume(app.now.player.volume);
-        app.level.settle(f32::from(app.now.settings.glass));
         app.sliders.settle(&app.now.settings, None);
         app.settle_tuning(false);
         app.settle_sounds();
@@ -872,9 +877,6 @@ impl App {
             != old.player.track.as_ref().map(|track| &track.id);
         if other {
             self.read_at = None;
-        }
-        if new.settings.glass != old.settings.glass {
-            self.level.settle(f32::from(new.settings.glass));
         }
         self.sliders.settle(&new.settings, Some(&old.settings));
         let queue = !Arc::ptr_eq(&new.queue, &old.queue);
@@ -1240,6 +1242,7 @@ impl App {
                 full: self.full.is_some(),
             },
         )
+        .beneath(self.lights.get())
     }
 
     /// Whether to draw dark, given what the desktop uses.

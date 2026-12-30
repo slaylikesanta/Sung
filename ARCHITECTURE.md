@@ -29,7 +29,7 @@ Dependencies point one way. `cargo xtask tidy` holds the allowed graph and check
 | `sung-store` | `settings.toml`, `library.db` and the import from the C++ version |
 | `sung-state` | The engine: the queue, and all of the above wired together |
 | `sung-desktop` | What the system shows and asks of a player: media keys and controls, notifications, words on the command line, the tray, sleep and battery |
-| `rusty-glass` | A glass material for Rune. Independent of Sung |
+| `rusty-glass` | Opaque Material surfaces for Rune, which move and answer. The name is from when they were glass. Independent of Sung |
 | `sung-assets` | Icons and the font |
 | `sung-theme` | Colour, type, spacing, shape, motion. The only place for such numbers |
 | `sung-ui` | Buttons, rows, sliders and other pieces. Know the theme, not the music |
@@ -64,7 +64,7 @@ pictures of it.
   the real work and fail when memory, threads, files or children keep growing.
 - What cannot be read is never overwritten. It is renamed, and the person is told.
 - Unknown is unknown: a song without a length has `None`, not zero.
-- Glass is for controls that float over moving content. Text to read is on solid surfaces.
+- Controls that float over moving content are opaque containers with the shadow of their elevation.
 - Light and dark are neutral. Covers bring the colour.
 
 ## Checking a change

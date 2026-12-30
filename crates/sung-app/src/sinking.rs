@@ -149,7 +149,7 @@ pub(crate) fn watched(app: &App, key: &str, within: El) -> El {
         )
     };
     let line = high + metrics::EDGE_SINK;
-    let page_high = layout.height - 2.0 * layout.gutter;
+    let page_high = layout.pane_height();
     let above = [BEYOND, 0.0, -line, 0.0];
     let below = [line - page_high, 0.0, BEYOND, 0.0];
     watch(above, false, watch(below, true, within))

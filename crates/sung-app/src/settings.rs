@@ -9,7 +9,6 @@ use sung_ui::{Button, Field, IconButton, Look, group, message, segmented, switch
 
 use crate::App;
 use crate::files;
-use crate::level;
 use crate::nav::Page;
 use crate::parts::{page as frame, page_key};
 use crate::search::put;
@@ -97,7 +96,6 @@ pub(crate) fn titles(app: &App) -> Vec<&'static str> {
         "Theme",
         sizing::NAME,
         "Colour",
-        "Liquid glass",
         "Compact rows",
         "High contrast",
         "Reduce motion",
@@ -146,7 +144,12 @@ pub(crate) fn titles(app: &App) -> Vec<&'static str> {
     all.extend(verses::LOOKS);
     all.extend(["Music folders"]);
     all.extend([Kind::Server, Kind::Cider, Kind::Listens].map(Kind::title));
-    all.extend(["YouTube cookies", "Export library", "Import library"]);
+    all.extend([
+        "YouTube account",
+        "YouTube cookies",
+        "Export library",
+        "Import library",
+    ]);
     let old = app.now.library.importable.is_some();
     all.extend(old.then_some("Copy from the old Sung"));
     all.extend(crate::taste::TITLES);
@@ -339,7 +342,6 @@ fn appearance(app: &App, room: f32) -> Group {
         crate::themes::row_of(app, room),
         sizing::row_of(app),
         crate::colour::setting(app),
-        level::row_of(app, room),
         toggle(app, "Compact rows", None, now.compact, Setting::Compact),
         toggle_under(
             app,

@@ -59,46 +59,4 @@ mod screens {
             assert_eq!((groups, pieces), wanted, "in round {round}");
         });
     }
-
-    /// Windows opened and closed, each with textures, buffers and pipelines of its own.
-    #[test]
-    fn soak_painters_made_and_dropped_leave_nothing() {
-        let Some(mut rig) = Rig::new((240.0, 260.0), 1.0, |s| s.view = fresh) else {
-            return;
-        };
-        assert_no_leak(60, SLACK, |_| {
-            rig.pass.borrow_mut().release_gpu();
-            assert_eq!(rig.pass.borrow().texture_bytes(), 0);
-            rig.frames(2);
-            assert!(rig.pass.borrow().texture_bytes() > 0);
-            rig.collect();
-        });
-    }
-
-    #[test]
-    fn textures_follow_the_glass_and_go_when_it_goes() {
-        let Some(mut rig) = Rig::new((240.0, 260.0), 1.0, |s| s.view = fresh) else {
-            return;
-        };
-        let bytes = |rig: &Rig| rig.pass.borrow().texture_bytes();
-        rig.frames(2);
-        let small = bytes(&rig);
-        // Half the window in each direction rounded up to 64 pixels, half floats, two chains.
-        assert!(small > 0 && small <= 160 * 160 * 8 * 2 * 4 / 3, "{small}");
-        // Every size on the way must not add up.
-        for step in 0..40_u8 {
-            let size = 240.0 + f32::from(step) * 20.0;
-            rig.stepper.resize((size, size), 2.0).unwrap();
-            rig.frames(1);
-        }
-        let large = bytes(&rig);
-        assert!(large > small && large < 9 * small, "{small} to {large}");
-        rig.stepper.resize((240.0, 260.0), 1.0).unwrap();
-        rig.frames(250);
-        assert_eq!(bytes(&rig), small);
-        rig.stepper.update(|state, _| state.round = 2);
-        rig.frames(250);
-        assert_eq!(bytes(&rig), 0);
-        assert_eq!(rig.stepper.state().glass.held(), (0, 0));
-    }
 }

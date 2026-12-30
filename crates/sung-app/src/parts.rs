@@ -6,7 +6,6 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use rune::{DragAutoScroll, El, HasPopup, ScrollFade, ScrollPos, Tx, col, el, row};
-use rusty_glass::Glass;
 use sung_assets::{CHEVRON, GRIP, LOOK, MORE, PLAY};
 use sung_model::{
     Art, Collection, CollectionId, CollectionKind, Command, Loadable, PageBody, PageRequest,
@@ -326,7 +325,7 @@ impl App {
                 self.home_shelves().iter().any(|shelf| among(&shelf.items))
             }
             Page::Root(Destination::Library) => match self.tab {
-                Tab::Playlists => among(&library.playlists),
+                Tab::Playlists => among(&library.playlists) || among(&library.online),
                 Tab::Songs => false,
                 Tab::Albums => among(&library.albums),
                 Tab::Artists => among(&library.artists),
@@ -346,7 +345,7 @@ impl App {
         there
             && same.into_iter().all(|(a, b)| a.to_bits() == b.to_bits())
             && cover.foot <= layout.height - layout.floating()
-            && cover.foot - cover.size >= layout.gutter + tops::reaches(self, page, &layout)
+            && cover.foot - cover.size >= layout.top + tops::reaches(self, page, &layout)
     }
 
     /// Puts a page back to how it was when it was left.
@@ -694,16 +693,16 @@ pub(crate) fn menu_of(
     }
 }
 
-/// Look inside and play over a cover: glass, because they stand on a picture, and gone with the
-/// pointer. Each has a corner of its own, so that on the smallest cover its middle still leads to
+/// Look inside and play over a cover, gone with the pointer. Each has a corner of its own, so that on the smallest cover its middle still leads to
 /// the page.
 fn buttons_over(app: &App, key: &str, group: &Collection) -> El {
     let [now, _] = &app.hovered;
+    let (glass, _) = crate::player::glass(app);
     let mut pieces = app.glass.group(&format!("over {key}"));
     let name = format!("{key} play");
     let id = group.id.clone();
     let play = pieces
-        .piece(&name, Glass::clear())
+        .piece(&name, glass)
         .size(metrics::TARGET, metrics::TARGET)
         .pill()
         .shown(now.as_deref() == Some(key))
@@ -717,7 +716,7 @@ fn buttons_over(app: &App, key: &str, group: &Collection) -> El {
         .focusable(false);
     let (from, group) = (key.to_owned(), group.clone());
     let look = pieces
-        .piece(&format!("{key} look"), Glass::clear())
+        .piece(&format!("{key} look"), glass)
         .size(metrics::TARGET, metrics::TARGET)
         .pill()
         .shown(now.as_deref() == Some(key))

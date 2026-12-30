@@ -69,7 +69,11 @@ impl Cookies {
 pub(crate) fn read(path: &Path) -> Result<String, String> {
     let bytes = reading::read(path, LARGEST).map_err(|error| error.to_string())?;
     let bytes = bytes.ok_or("the file is larger than 2 MB")?;
-    let text = String::from_utf8_lossy(&bytes);
+    pick(&String::from_utf8_lossy(&bytes))
+}
+
+/// The same of what such a file holds.
+pub(crate) fn pick(text: &str) -> Result<String, String> {
     let mut out = "# Netscape HTTP Cookie File\n".to_owned();
     let (mut is_known, mut is_any) = (false, false);
     for line in text.lines() {
