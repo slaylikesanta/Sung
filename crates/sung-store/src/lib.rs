@@ -340,6 +340,9 @@ pub struct SavedListen {
     pub album: Option<String>,
     /// How long it is.
     pub seconds: Option<u64>,
+    /// The domain of the service it is from. Those kept by an earlier Sung do not say.
+    #[serde(default)]
+    pub service: Option<String>,
 }
 
 /// How loud a song is, as measured.

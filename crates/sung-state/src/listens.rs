@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sung_model::{Link, Listens as View, Problem, Secret, Track};
+use sung_model::{Link, Listens as View, Problem, Secret, Source, Track};
 use sung_net::{Cancel, CancelOnDrop, Client, Error, Limits, Method, Question};
 use sung_server::{Report, address};
 use sung_store::{SavedListen, Secrets, Store};
@@ -21,6 +21,14 @@ use crate::jobs::Jobs;
 
 /// The name of its file among the secrets.
 const NAME: &str = "listens";
+/// What sends the listens, as it is named beside them.
+const CLIENT: &str = if cfg!(target_os = "macos") {
+    "Sung Mac"
+} else if cfg!(windows) {
+    "Sung Windows"
+} else {
+    "Sung Linux"
+};
 /// The most listens that wait. Then the oldest go: this is a month without a network.
 const MOST: usize = 500;
 /// The most that are sent at once. The server allows 1,000.
@@ -499,13 +507,26 @@ fn listen(track: &Track, began: SystemTime) -> Option<SavedListen> {
     if title.is_empty() || artist.is_empty() {
         return None;
     }
+    let service = match track.source {
+        Source::YouTube => Some("music.youtube.com"),
+        Source::AppleMusic => Some("music.apple.com"),
+        Source::Local | Source::Subsonic | Source::Jellyfin => None,
+    };
     Some(SavedListen {
         at,
         title: title.to_owned(),
         artist: artist.to_owned(),
         album: track.album.as_ref().map(|album| album.title.to_string()),
         seconds: track.duration.map(|length| length.as_secs()),
+        service: service.map(str::to_owned),
     })
+}
+
+/// What is known, by its name.
+fn object<const N: usize>(all: [(&str, Option<Value>); N]) -> serde_json::Map<String, Value> {
+    let known = all.into_iter();
+    let known = known.filter_map(|(name, value)| Some((name.to_owned(), value?)));
+    known.collect()
 }
 
 /// A listen as the server wants it.
@@ -516,15 +537,22 @@ fn about(listen: &SavedListen) -> Value {
         ("track_name", Some(json!(listen.title))),
         ("artist_name", Some(json!(listen.artist))),
         ("release_name", album.map(|album| json!(album))),
-        (
-            "additional_info",
-            seconds.map(|seconds| json!({ "duration": seconds })),
-        ),
     ];
-    let known = known
-        .into_iter()
-        .filter_map(|(name, value)| Some((name.to_owned(), value?)));
-    let song: serde_json::Map<_, _> = known.collect();
+    // Who tells it, so that one sees where a listen comes from.
+    let version = env!("CARGO_PKG_VERSION");
+    let told = [
+        ("media_player", Some(json!("Sung"))),
+        ("media_player_version", Some(json!(version))),
+        ("submission_client", Some(json!(CLIENT))),
+        ("submission_client_version", Some(json!(version))),
+        (
+            "music_service",
+            listen.service.as_ref().map(|name| json!(name)),
+        ),
+        ("duration", seconds.map(|seconds| json!(seconds))),
+    ];
+    let mut song = object(known);
+    song.insert("additional_info".to_owned(), object(told).into());
     json!({"listened_at": listen.at, "track_metadata": song})
 }
 
@@ -605,6 +633,7 @@ mod tests {
             artist: "Somebody".to_owned(),
             album: None,
             seconds: None,
+            service: None,
         };
         let (inbox, messages) = std::sync::mpsc::channel();
         let open =

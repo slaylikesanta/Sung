@@ -185,6 +185,7 @@ fn reopen_with(rig: &mut Rig, titles: &[&str]) {
             artist,
             album: None,
             seconds: None,
+            service: None,
         }
     }));
     store.save_listens(&waiting);
@@ -223,7 +224,12 @@ fn a_song_is_told_when_it_begins_and_when_it_was_heard() {
     assert_eq!(song["track_name"], "Long-1");
     assert_eq!(song["artist_name"], "Tester");
     assert_eq!(song["release_name"], "Album");
-    assert_eq!(song["additional_info"]["duration"], 30);
+    let about = &song["additional_info"];
+    assert_eq!(about["duration"], 30);
+    assert_eq!(about["music_service"], "music.youtube.com");
+    assert_eq!(about["media_player"], "Sung");
+    let client = about["submission_client"].as_str().unwrap();
+    assert!(client.starts_with("Sung "), "{client}");
     let at = heard[0]["listened_at"].as_u64().unwrap();
     assert!((since.as_secs()..since.as_secs() + 5).contains(&at));
     let now = rig.until(|now| listens(now).waiting == 0);
