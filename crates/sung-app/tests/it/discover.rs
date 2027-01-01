@@ -1,12 +1,14 @@
 //! Discover: when it is asked for, and what a press on it does.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use rune::Key;
 use sung_model::{
-    Command, EVERYWHERE, Explore, Explored, Find, Loadable, PageBody, PageRequest, Problem, Setting,
+    Command, EVERYWHERE, Explore, Explored, Find, Loadable, Origin, PageBody, PageRequest, Problem,
+    Queue, QueueItem, Setting, Video,
 };
-use sung_testkit::State;
+use sung_testkit::{State, showing};
 
 use crate::rig::{NARROW, Rig, Screen, WIDE};
 
@@ -107,10 +109,49 @@ fn a_video_plays_and_the_others_follow() {
     rig.asked();
     rig.click("new video youtube:song1");
     let asked = rig.asked();
-    let [Command::Play { tracks, start, .. }] = &asked[..] else {
+    let [
+        Command::Play {
+            tracks,
+            start,
+            origin,
+        },
+    ] = &asked[..]
+    else {
         panic!("{asked:?}");
     };
     assert_eq!((tracks.len(), *start), (12, 1));
+    assert_eq!(
+        *origin,
+        Origin::Clip,
+        "the video, and not the song it is of"
+    );
+    // It opens as soon as it is the current one, and the song before is not shown instead.
+    assert!(!rig.has("page cover"));
+    let picked = Arc::clone(&tracks[1]);
+    rig.engine.screens(Some(showing(Duration::ZERO)));
+    rig.engine.change(|now| {
+        now.queue = Arc::new(Queue {
+            items: [QueueItem {
+                key: 900,
+                track: Arc::clone(&picked),
+                origin: Origin::Clip,
+            }]
+            .into(),
+            current: Some(0),
+        });
+        let player = Arc::make_mut(&mut now.player);
+        player.track = Some(picked);
+        player.video = Video::There;
+    });
+    rig.wait(1.5);
+    assert!(
+        rig.has("video"),
+        "it is seen without choosing that in the settings"
+    );
+    // Another setting is the person's to choose, also for a video.
+    rig.typed("s");
+    rig.wait(1.0);
+    assert!(rig.has("page cover") && !rig.has("video"));
 }
 
 /// A tile leads to its page, and back to where it was, with the keyboard alone.

@@ -4,7 +4,9 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sung_model::{Art, BANDS, Command, Frame, Moving, MovingChoice, Secret, Setting, Track};
+use sung_model::{
+    Art, BANDS, Command, Frame, Moving, MovingChoice, Origin, Secret, Setting, Track,
+};
 
 use crate::rig::{PATIENCE, Rig, texts, track};
 use crate::server::film;
@@ -240,6 +242,19 @@ fn the_song_itself_is_played_in_place_of_its_music_video() {
     rig.until_playing("clip-alone");
     rig.play_tracks(vec![scene("clip-alone")]);
     rig.until_playing("clip-alone");
+    // One that was picked as a video is played itself and keeps its picture. That says nothing of
+    // the same video in a list of songs.
+    rig.send(Command::Play {
+        tracks: vec![scene("clip-1"), scene("clip-2")],
+        start: 0,
+        origin: Origin::Clip,
+    });
+    for name in ["clip-1", "clip-2"] {
+        let now = rig.until_playing(name);
+        assert_eq!(now.player.track.as_ref().unwrap().art, scene(name).art);
+    }
+    rig.play_tracks(vec![scene("clip-1")]);
+    rig.until_playing("tone-1");
     rig.send(Command::Set(Setting::AlbumCovers(false)));
     rig.play_tracks(vec![scene("clip-2")]);
     rig.until_playing("clip-2");

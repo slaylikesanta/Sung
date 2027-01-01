@@ -7,14 +7,14 @@ use std::sync::Arc;
 use rune::{Drag, El, PointerPress, Tx, el, icon, row, text};
 use sung_assets::VOLUME;
 use sung_model::{
-    Album, CollectionId, Column, Command, Loadable, Origin, PageBody, PageRequest, Snapshot,
-    Source, Track, TrackId,
+    Album, CollectionId, Column, Command, Loadable, Origin, PageBody, PageRequest, SearchFilter,
+    Snapshot, Source, Track, TrackId,
 };
 use sung_theme::{metrics, space, type_scale};
 use sung_ui::{Row, Rows, playing_bars, rows, weighed};
 
 use crate::App;
-use crate::app::{At, Overlay};
+use crate::app::{At, Face, Overlay};
 use crate::choosing::{self, Of};
 use crate::columns::{self, Cells};
 use crate::density::Size;
@@ -42,6 +42,14 @@ pub(crate) enum List {
 }
 
 impl List {
+    /// Whether somebody looked for videos there and not for songs.
+    fn has_clips(&self) -> bool {
+        let Self::Page(PageRequest::Search { filter, .. }) = self else {
+            return matches!(self, Self::Videos(_));
+        };
+        *filter == SearchFilter::Videos
+    }
+
     /// Its songs now.
     pub(crate) fn tracks(&self, app: &App) -> Arc<[Arc<Track>]> {
         self.of(&app.now)
@@ -286,7 +294,11 @@ pub(crate) fn song(
     let (list, id) = (list.clone(), track.id.clone());
     line.on_press(move |app: &mut App, tx: &mut Tx| {
         if !app.choose(&of, row_of, tx.mods()) {
-            app.play_from(&list, &id, i, tx);
+            if list.has_clips() {
+                app.play_clip(&list, &id, i, tx);
+            } else {
+                app.play_from(&list, &id, i, tx);
+            }
         }
     })
 }
@@ -327,6 +339,29 @@ impl App {
             start,
             origin: Origin::Collection,
         });
+    }
+
+    /// Plays music videos from the one that was picked, and opens the page to watch it.
+    pub(crate) fn play_clip(&mut self, list: &List, id: &TrackId, near: usize, tx: &mut Tx) {
+        let shown = self.arranged(list);
+        let place = find(&shown.tracks, id, near);
+        let Some(start) = place.and_then(|place| shown.row_of(place)) else {
+            return;
+        };
+        self.guard(Again::Nothing, tx);
+        self.send(Command::Play {
+            tracks: shown.songs(),
+            start,
+            origin: Origin::Clip,
+        });
+        self.watches_clips = true;
+        let now = self.now.player.track.as_ref();
+        if now.is_some_and(|now| now.id == *id) {
+            self.show_full(Face::Cover, tx);
+        } else {
+            // Until it is the current one the page would show the song before.
+            self.awaited = Some(id.clone());
+        }
     }
 
     /// Keys that mean something on a song: Ctrl+Enter queues it, Shift+Enter plays it next,

@@ -121,6 +121,8 @@ pub enum Origin {
     Collection,
     /// Added by itself to keep the music going.
     Autoplay,
+    /// A music video that was picked as one. It is played itself, and not the song it is of.
+    Clip,
 }
 
 /// One row of the queue. The key stays with the row when it moves, and the same song twice has

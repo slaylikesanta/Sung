@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use sung_audio::{Feed, Input};
 use sung_catalog::{Catalog, Finding, Sound, Want};
-use sung_model::{Problem, Quality, ServerQuality, Source, Track, TrackId};
+use sung_model::{Origin, Problem, Quality, ServerQuality, Source, Track, TrackId};
 use sung_net::{Cancel, CancelOnDrop, Client, Download};
 use sung_process::{Stop, StopOnDrop};
 use sung_server::Connection;
@@ -206,9 +206,10 @@ impl Songs {
         self.avoids_videos = prefers;
     }
 
-    /// Whether to ask for the song that this is the music video of.
-    fn wants_song(&self, track: &Track) -> bool {
+    /// Whether to ask for the song that this is the music video of. Not if somebody picked the video.
+    fn wants_song(&self, track: &Track, origin: Origin) -> bool {
         self.avoids_videos
+            && origin != Origin::Clip
             && track.source == Source::YouTube
             && track.art.as_ref().is_some_and(is_scene)
             && self.catalog.is_signed()
@@ -220,10 +221,11 @@ impl Songs {
     pub(crate) fn answered(
         &mut self,
         track: &Track,
+        origin: Origin,
         answer: &Result<Sound, Problem>,
     ) -> Option<PathBuf> {
         let is_other = answer.as_ref().is_ok_and(|sound| sound.song.is_some());
-        if !is_other && self.wants_song(track) {
+        if !is_other && self.wants_song(track, origin) {
             self.videos.insert(track.id.clone());
         }
         (track.source == Source::YouTube).then(|| self.find(track))?
@@ -250,6 +252,7 @@ impl Songs {
         &mut self,
         number: u64,
         track: &Track,
+        origin: Origin,
         another: Option<Another>,
         loudness: bool,
     ) -> Result<Fetch, Problem> {
@@ -261,7 +264,7 @@ impl Songs {
             Source::AppleMusic => return Ok(Fetch::Afar),
             Source::Subsonic | Source::Jellyfin | Source::YouTube => {}
         }
-        let song = another.is_none() && self.wants_song(track);
+        let song = another.is_none() && self.wants_song(track, origin);
         if !song && let Some(path) = self.find(track) {
             return Ok(Fetch::Here(path));
         }

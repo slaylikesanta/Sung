@@ -427,9 +427,10 @@ impl Core {
         }
     }
 
-    /// Shows a song with a better cover, if one was found.
+    /// Shows a song with a better cover, if one was found. A video that was picked keeps its own
+    /// picture.
     pub(super) fn renew(&mut self, song: Option<Arc<Track>>) {
-        if let Some(song) = song {
+        if let Some(song) = song.filter(|_| !self.player.is_clip()) {
             self.describe(&Renewed::from([(song.id.clone(), song)]));
         }
     }

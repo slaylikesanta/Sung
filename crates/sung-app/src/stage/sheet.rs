@@ -134,7 +134,7 @@ pub(crate) fn panel(app: &App, group: &mut Group, glass: Glass, t: &Theme) -> El
             t,
             "stage of",
             to.name(),
-            to == stage.scene,
+            to == app.chosen_scene(),
             CARD,
             scene_sketch(t, to, CARD),
         )

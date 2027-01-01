@@ -24,7 +24,7 @@ mod words;
 use std::cell::{Cell, RefCell};
 
 use rune::{Color, Cx, El, Live, Tx, WakeKey, col, el};
-use sung_model::{Backdrop, Command, Scene, Season, Setting, Staged, Status, Track, Video};
+use sung_model::{Backdrop, Command, Origin, Scene, Season, Setting, Staged, Status, Track, Video};
 use sung_theme::{Theme, glow, metrics, motion, shape, space, wash};
 
 use crate::App;
@@ -201,13 +201,18 @@ impl App {
         }
     }
 
-    /// The setting that was chosen.
+    /// The setting that was chosen. Whoever picked a music video chose to see that.
     pub(crate) fn chosen_scene(&self) -> Scene {
+        let queue = &self.now.queue;
+        let row = queue.current.and_then(|at| queue.items.get(at));
+        if self.watches_clips && row.is_some_and(|row| row.origin == Origin::Clip) {
+            return Scene::Film;
+        }
         self.now.settings.stage.scene
     }
 
     /// Goes on to the next one that has something to show, from the one that is seen.
-    pub(crate) fn next_scene(&self) {
+    pub(crate) fn next_scene(&mut self) {
         let next = self.scene().next();
         let skips = next == Scene::Film && self.now.player.video == Video::None;
         self.set_scene(if skips { next.next() } else { next });
@@ -244,7 +249,8 @@ impl App {
     }
 
     /// Chooses a setting. The page has to know that somebody asked for what moves now.
-    pub(crate) fn set_scene(&self, scene: Scene) {
+    pub(crate) fn set_scene(&mut self, scene: Scene) {
+        self.watches_clips = scene == Scene::Film;
         self.send(Command::Set(Setting::Stage(Staged::Scene(scene))));
     }
 

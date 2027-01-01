@@ -875,7 +875,7 @@ fn clip(
         .press_group()
         .child(picture)
         .child(caption)
-        .on_press(move |app: &mut App, tx: &mut Tx| app.play_from(&list, &id, at, tx))
+        .on_press(move |app: &mut App, tx: &mut Tx| app.play_clip(&list, &id, at, tx))
         .on_secondary_press(move |app: &mut App, press: PointerPress, _: &mut Tx| {
             app.overlay = Some(Overlay::Song {
                 track: Arc::clone(&menu_track),

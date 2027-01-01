@@ -552,7 +552,10 @@ impl Player {
         self.levels.place(&mut level, &take.album, None);
         let asks = self.levels.asks(&level);
         // Why one cannot be had is said when it is wanted.
-        if let Ok(fetch) = self.songs.begin(take.key, &take.track, None, asks) {
+        if let Ok(fetch) = self
+            .songs
+            .begin(take.key, &take.track, take.origin, None, asks)
+        {
             stage(|| format!("song {}: looked for ahead of time", take.key));
             take.level = level;
             take.whole = matches!(fetch, Fetch::Here(_));
@@ -810,7 +813,9 @@ impl Player {
             None
         };
         let asks = self.levels.asks(&take.level);
-        let begun = self.songs.begin(key, &take.track, another, asks);
+        let begun = self
+            .songs
+            .begin(key, &take.track, take.origin, another, asks);
         stage(|| match &begun {
             Ok(Fetch::Here(_)) => format!("song {key}: it is here"),
             Ok(_) => format!("song {key}: asked where it is"),
@@ -1016,6 +1021,12 @@ impl Player {
         self.now.as_ref().is_some_and(|take| take.key == key)
     }
 
+    /// Whether the current song is a music video that was picked as one.
+    pub(crate) fn is_clip(&self) -> bool {
+        let now = self.now.as_ref();
+        now.is_some_and(|take| take.origin == Origin::Clip)
+    }
+
     /// Whether Cider has the current song, and it is this one.
     fn is_heard_afar(&self, key: u64) -> bool {
         let is_it = |take: &Take| take.key == key && take.loaded && take.is_afar();
@@ -1026,14 +1037,15 @@ impl Player {
 
     /// The address of a song arrived, or did not.
     pub(crate) fn resolved(&mut self, key: u64, answer: Result<Sound, Problem>) {
-        let Some(track) = self.find(key).map(|take| Arc::clone(&take.track)) else {
+        let known = self.find(key);
+        let Some((track, origin)) = known.map(|take| (Arc::clone(&take.track), take.origin)) else {
             return;
         };
         stage(|| match &answer {
             Ok(sound) => format!("song {key}: {}", sound.how),
             Err(problem) => format!("song {key}: not found, {problem:?}"),
         });
-        if let Some(path) = self.songs.answered(&track, &answer) {
+        if let Some(path) = self.songs.answered(&track, origin, &answer) {
             if let Some(take) = self.find(key) {
                 take.fetch = Fetch::Here(path);
                 take.whole = true;
@@ -1115,7 +1127,10 @@ impl Player {
             return false;
         };
         let (wanted, asks) = (Some(Another::Address), self.levels.asks(&take.level));
-        let Ok(fetch) = self.songs.begin(key, &take.track, wanted, asks) else {
+        let Ok(fetch) = self
+            .songs
+            .begin(key, &take.track, take.origin, wanted, asks)
+        else {
             return false;
         };
         take.again = true;

@@ -10,7 +10,7 @@ use rune::{TextEdit, Tx, WakeKey};
 use rusty_glass::Stage;
 use sung_model::{
     Appearance, Art, CollectionId, Command, Loadable, Notice, PageRequest, Problem, Question,
-    QueueItem, Shelf, Snapshot, Source, Status, Track,
+    QueueItem, Shelf, Snapshot, Source, Status, Track, TrackId,
 };
 use sung_theme::hct::Rgb;
 use sung_theme::{Theme, motion};
@@ -418,6 +418,10 @@ pub struct App {
     pub(crate) animated: Animated,
     /// The video of the song, where the page shows it.
     pub(crate) screening: crate::stage::Screening,
+    /// A music video that was picked and is to be watched as soon as it is the current song.
+    pub(crate) awaited: Option<TrackId>,
+    /// Whether a video that was picked is shown as one: until another setting is chosen.
+    pub(crate) watches_clips: bool,
     /// How the now playing page is set up, and what lies behind it.
     pub(crate) scenery: crate::stage::Scenery,
     pub(crate) filling: crate::stage::Filling,
@@ -627,6 +631,8 @@ impl App {
             ring: Ring::default(),
             animated: Animated::default(),
             screening: crate::stage::Screening::default(),
+            awaited: None,
+            watches_clips: true,
             scenery: crate::stage::Scenery::default(),
             filling: crate::stage::Filling::default(),
             swelling: crate::swell::Swelling::default(),
@@ -913,6 +919,12 @@ impl App {
         }
         if queue {
             self.requeue(&old.queue, tx);
+        }
+        if other && let Some(awaited) = self.awaited.take() {
+            let now = self.now.player.track.as_ref();
+            if now.is_some_and(|now| now.id == awaited) {
+                self.show_full(Face::Cover, tx);
+            }
         }
         if self.now.player.track.is_none() {
             self.side = None;
