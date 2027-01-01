@@ -27,7 +27,7 @@ use crate::reel::{Index, Reel, Trouble};
 const LINGER: Duration = Duration::from_millis(500);
 /// The threads need little: neither pictures nor pieces are on their stacks.
 const STACK: usize = 256 * 1024;
-/// Pictures that are read before their time. Each of 1280 by 720 has 3.7 MB.
+/// Pictures that are read before their time. Each of 2560 by 1440 has 14.7 MB.
 const AHEAD: usize = 3;
 /// Pictures whose memory is used again: those, the one that is shown, the one the interface still
 /// has and the one that is read.

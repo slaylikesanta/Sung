@@ -19,9 +19,10 @@ use crate::core::Message;
 use crate::films::is_scene;
 use crate::kept::Kept;
 
-/// The most lines of a picture. With 1080 each second costs twice as much, and it is not seen from
-/// where one looks at a window full of film.
-const LINES: u32 = 720;
+/// The most lines of a picture: as many as the screen of a laptop has. On an Apple M1 one thread
+/// reads 120 of them a second, and a second of film takes a third of one of its cores. With 2160 it
+/// reads 12, which is too few for any film.
+const LINES: u32 = 1440;
 /// How far the length of a video may be off that of the song. One that is further off was cut
 /// another way, and its pictures would belong to other words.
 const TOLERANCE: Duration = Duration::from_secs(2);
